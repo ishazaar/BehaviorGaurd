@@ -1,0 +1,39 @@
+<section id="setup">
+  <div class="heading">
+    <div><h1>Behaviour test</h1>
+      <p>Can your typing rhythm and mouse movements identify you?</p>
+    </div>
+    <div class="row equipment">{{ico("Keyboard",19)}} Keyboard {{ico("Mouse",18)}} Mouse or trackpad</div>
+  </div>
+  <div class="peopleGrid">
+    <section class="card">
+      <div class="choices" role="group" aria-label="Test mode">
+        <button type="button" data-kind="enrol" aria-pressed="true">{{ico("UserRound",19)}}Enrol</button>
+        <button type="button" data-kind="identify" aria-pressed="false">{{ico("ScanLine",19)}}Identify</button>
+        <button type="button" data-kind="practice" aria-pressed="false">{{ico("Keyboard",19)}}Practice</button>
+      </div>
+      <h2 id="modeTitle">Who’s taking the test?</h2>
+      <p id="modeInfo">Type a sentence and click seven targets. Complete three rounds to save your profile.</p>
+      <form id="tester" class="stack" autocomplete="off">
+        <label id="nameGroup"><span id="nameLabel">Tester’s name</span>
+          <input id="testerName" type="text" placeholder="Enter a name or nickname" maxlength="40" spellcheck="false" autocomplete="off" required>
+          <small id="sameName" class="long" hidden></small>
+        </label>
+        <label id="consentGroup"><input type="checkbox" id="localConsent" required><span id="consentText"></span></label>
+        <div id="setupWarning" role="alert" class="flash error" hidden></div>
+        <button type="submit" id="begin" class="btn" disabled><span id="beginLabel">Start sample 1</span>{{ico("ChevronRight",18)}}</button>
+      </form>
+    </section>
+    <section class="card people">
+      <div class="line"><h2 class="row">{{ico("Users",23)}}Saved profiles</h2><button class="link" id="clearPeople" hidden>Clear all</button></div>
+      <p id="readyCount" role="status"></p>
+      <div id="profiles"></div>
+      <div id="emptyProfiles" class="empty">
+        <div class="print">{{ico("Fingerprint",44)}}</div>
+        <h3>No profiles yet</h3>
+        <p>Enrol two people with three samples each on this browser to unlock Identify.</p>
+      </div>
+      <button class="btn secondary" id="goIdentify" hidden>{{ico("ScanLine",18)}}Identify a tester</button>
+    </section>
+  </div>
+</section>

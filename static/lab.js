@@ -460,8 +460,9 @@ target.onpointerup = async (e) => {
   const item = { date: Date.now(), typing: typingValues, mouse: mouseVals };
   try {
     if (practice) {
-      saveHistory(item);
-      result(item, {});
+      const data = People.finish(Identifier.summarise(strokes, taps, features));
+      if (data.kind === "practice") saveHistory(item);
+      result(item, data);
       return;
     }
     const response = await post("/submit", { nonce, features });
@@ -490,21 +491,31 @@ function summary(schema, vals) {
     )
     .join("");
 }
-function result(item, data) {
+function resetRound() {
+  down = null;
+  finished = true;
+  entry.disabled = true;
   letters = [];
   strokes = [];
   taps = [];
   track = [];
   last = null;
   speedSeq = [];
-  held.clear();
+  held?.clear();
+  paintTyping();
+  if (frame) cancelAnimationFrame(frame);
+  frame = 0;
+  $("trail").width = 0;
+}
+function result(item, data) {
+  resetRound();
   setStep(2);
   $("tasks").hidden = true;
   $("results").hidden = false;
   const failed = mode === "verify";
-  const title = practice ? "Test complete" : failed ? "Verification declined" : "Sample saved";
+  const title = practice ? "" : failed ? "Verification declined" : "Sample saved";
   const explanation = practice
-    ? "Real measurements from this test. Demo mode does not generate an identity score."
+    ? ""
     : failed
       ? data.remaining
         ? "Access is restricted. Attempts remaining here: " + data.remaining
@@ -532,6 +543,7 @@ function result(item, data) {
     "</div><div><h3>Mouse dynamics</h3>" +
     summary(mouseMetrics, item.mouse) +
     "</div></div></div>";
+  if (practice) return People.present(data);
   $("repeat").onclick = () => {
     if (failed && !data.remaining) location.assign("/login");
     else if (mode === "enrol") location.assign("/enrol");
@@ -558,7 +570,7 @@ function showHistory(open) {
   $("historyNav").classList.toggle("active", open);
   $("testNav").classList.toggle("active", !open);
   if (!open) {
-    if (!finished) entry.focus();
+    if (!finished && !$("round").hidden && !$("typing").hidden) entry.focus();
     return;
   }
   const h = historyList();
@@ -583,11 +595,13 @@ function showHistory(open) {
       "<h3>No completed tests yet</h3><p>Finish both tasks to compare your measurements here.</p></div>";
 }
 if (practice) {
+  People.setup();
   $("historyNav").onclick = () => showHistory(true);
   $("testNav").onclick = () => showHistory(false);
   $("again").onclick = () => {
+    resetRound();
+    People.open();
     showHistory(false);
-    start();
   };
   $("clear").onclick = () => {
     if (confirm("Clear all demo results in this tab?")) {
@@ -598,5 +612,4 @@ if (practice) {
       showHistory(true);
     }
   };
-}
-start();
+} else start();

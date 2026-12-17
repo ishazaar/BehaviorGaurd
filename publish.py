@@ -41,6 +41,7 @@ def main():
              "Start-Windows.cmd","Publish-Windows.cmd","app.py","postgres.py","postgres.sql",
              "learning.py","start.py","requirements.txt","schema.sql","vercel.json","publish.py",
              "tests/test_app.py","tests/test_cloud.py","static/brand.svg","static/icons.svg",
+             "static/identifier.js","static/people.js","static/people.css","tests/identifier.test.js",
              "static/ICON-LICENSE.txt","static/lab.js","static/style.css","static/ui.js"]
     for folder,pattern in [("templates","*.html"),("static/fonts","*.ttf"),("static/fonts","*-LICENSE.txt")]:
         files.extend(p.relative_to(ROOT).as_posix() for p in (ROOT/folder).glob(pattern))

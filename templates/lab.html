@@ -1,10 +1,20 @@
 {% extends 'base.html' %}
-{% block scripts %}<script defer src="/static/lab.js"></script>{% endblock %}
+{% block scripts %}
+{% if mode=='practice' %}
+<link rel="stylesheet" href="/static/people.css">
+<script defer src="/static/identifier.js"></script>
+<script defer src="/static/people.js"></script>
+{% endif %}
+<script defer src="/static/lab.js"></script>{% endblock %}
 {% block content %}
 <div id="lab" data-mode="{{mode}}" {% if mode!='practice' %}data-csrf="{{csrf}}"{% endif %}>
+{% if mode=='practice' %}
+{% include 'people.html' %}
+<div id="round" hidden>
+{% endif %}
 <div class="heading">
  <div><h1>{{ {'practice':'Behaviour test','enrol':'Behavioural enrolment','verify':'Identity check'}[mode] }}</h1>
- {% if mode=='enrol' %}<p>Session {{p.finished+1}} · Sample {{p.current+1}} of 3 · Password-only access</p>{% elif mode=='verify' %}<p>Trained verification · Complete both tasks to sign in.</p>{% endif %}</div>
+ {% if mode=='practice' %}<div class="roundInfo"><span id="roundLabel" class="long"></span><button id="backToSetup" class="link">Change tester</button></div>{% elif mode=='enrol' %}<p>Session {{p.finished+1}} · Sample {{p.current+1}} of 3 · Password-only access</p>{% elif mode=='verify' %}<p>Trained verification · Complete both tasks to sign in.</p>{% endif %}</div>
  <ol id="steps" aria-label="Progress">{% for s in ['Typing','Mouse','Results'] %}<li class="{{'on' if loop.first}}"><b>{{loop.index}}</b>{{s}}</li>{% endfor %}</ol>
 </div>
 <noscript>This test needs JavaScript to measure key and pointer timings.</noscript>
@@ -40,17 +50,20 @@
 </div>
 <section id="results" hidden aria-live="polite"></section>
 {% if mode=='practice' %}
+</div>
 <section class="ribbon"><canvas class="wave" aria-hidden="true"></canvas>
-<div class="row"><span class="glass">{{ico('ShieldCheck',26)}}</span><div><h3>Private by design</h3>
-<p>This demo keeps measurements in this tab. It doesn’t save typed text or verify your identity.</p></div></div></section>
+<div class="row"><span class="glass">{{ico('ShieldCheck',26)}}</span><div><h3>On this browser only</h3>
+<p>Anyone using this browser can see saved profiles. Use nicknames and clear profiles when you finish on a shared computer.</p></div></div></section>
 {% else %}<p class="footnote">{{ico('LockKeyhole',17)}} Only summary measurements from this test are sent. {{'Samples are saved for training.' if mode=='enrol' else 'Verification samples are never added to training.'}}</p>{% endif %}
 </div>
 {% if mode=='practice' %}
-<section id="history" hidden><div class="heading"><h1>Test history</h1><button id="clear" class="btn secondary">{{ico("Trash2",16)}}Clear history</button></div>
-<div class="card"><div class="line"><h2>This tab</h2><button id="again" class="btn">New test</button></div><p>Up to 20 completed tests are kept until you close this tab.</p><div id="past"></div></div></section>
+<section id="history" hidden><div class="heading"><h1>Practice history</h1><button id="clear" class="btn secondary">{{ico("Trash2",16)}}Clear history</button></div>
+<div class="card"><div class="line"><h2>This tab</h2><button id="again" class="btn">New test</button></div><p>Only anonymous practice rounds appear here. This tab keeps the latest 20 until you close it. Manage saved profiles under Behaviour test.</p><div id="past"></div></div></section>
 <dialog id="guide"><div class="line"><h2>How it works</h2><button class="square" data-close aria-label="Close">{{ico("X")}}</button></div>
-<h3>1. Type the sentence</h3><p>Use a physical keyboard. The purple key shows what comes next. Use Backspace to correct mistakes. The test measures key holds, the gaps between keys, speed and accuracy.</p>
-<h3>2. Click seven targets</h3><p>Use a mouse or trackpad. The test measures movement speed, path efficiency, click duration and the time between clicks.</p>
-<h3>3. Review your measurements</h3><p>Only this tab holds your demo results. In the configured Flask app, enrolment collects samples with consent and an administrator trains Random Forest and SVM models. Identity verification is available only there.</p><button class="btn" data-close>Got it</button></dialog>
+<h3>1. Enrol two people</h3><p>Choose Enrol, enter a unique name or nickname and agree to save measurements. Complete at least three samples per person using the same browser and equipment. You can also choose Practice to try one round without saving a profile.</p>
+<h3>2. Type the sentence</h3><p>Use a physical keyboard. The purple key shows what comes next. Use Backspace to correct mistakes. The test measures key holds, the gaps between keys, speed and accuracy.</p>
+<h3>3. Click seven targets</h3><p>Use a mouse or trackpad. The test measures movement speed, path efficiency, click duration and the time between clicks.</p>
+<h3>4. Identify a tester</h3><p>Take a new test. A nearest-neighbour model compares the measurements with enrolled samples. It can get the name wrong or return Uncertain. An optional name is checked only after prediction. This demo never grants account access.</p>
+<h3>5. Clear shared data</h3><p>Names and summaries stay in this browser until deleted. Use Clear all under Saved profiles or remove an individual profile. Clear practice history separately.</p><button class="btn" data-close>Got it</button></dialog>
 {% endif %}
 {% endblock %}

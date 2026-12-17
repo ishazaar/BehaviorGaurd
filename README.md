@@ -2,9 +2,27 @@
 
 A cybersecurity and machine learning lab for studying keystroke and mouse dynamics alongside password authentication. It runs locally with SQLite or on Vercel with PostgreSQL. A fresh copy starts with **no participants, training data, trained models or evaluation results**.
 
+## Identify a tester in the browser
+
+Open **Try demo** or go to `/practice`. On an unconfigured Vercel deployment this is also the home page. Use one browser profile, one site address, a physical keyboard and a mouse or trackpad.
+
+1. Choose **Enrol**. With the tester’s permission, enter a unique nickname and tick the consent box. Type the sentence naturally, then click all seven targets. Choose **Next sample** and repeat until three samples are saved.
+2. Choose **Enrol another person**. Have a second participant complete three rounds under a different nickname. You can add up to 24 people and 15 samples per person. A repeated name, ignoring case and extra spaces, continues that profile.
+3. Choose **Identify**. Leave the name blank for a blind test or enter a name to check the result afterwards. Agree to the comparison and take one fresh test. Only profiles with at least three samples compete.
+4. Read **Likely match** or **Uncertain**. Repeat with other consenting people. To measure performance, record the actual tester independently for each new trial, count correct, incorrect and uncertain results separately, and report all three counts with the total. Include trials with people who never enrolled. Don’t use the enrolment rounds as test results.
+5. Under **Saved profiles**, use the bin icon for one profile or **Clear all** on a shared computer. Clear **History** separately for anonymous practice results.
+
+### How the browser identifies a tester
+
+A nearest-neighbour classifier compares ten numerical summaries. It uses median key hold time, hold variation, median flight time, median key press interval, interval variation, median click duration, click variation, median time between clicks, path efficiency and average distance from the target centre. Variation is the median absolute deviation. The code in `static/identifier.js` rescales features, then ranks each ready profile by the average distance to its two nearest examples. It rejects a distant winner using the profile’s typical leave-one-out distance with bounds. It also rejects close ties. These thresholds are classroom heuristics. There is no calibrated probability or guaranteed recognition of strangers.
+
+The classifier sees only numeric groups. The optional answer is compared after prediction. Identification trials never become training samples. Names and enrolment summaries persist in **local storage on this browser and origin** until cleared. Anyone with access to this browser profile could read or change them. Use nicknames. The demo sends no names or samples to Flask. Clearing browser data removes profiles, and private windows may discard them on exit.
+
+Identification is an experiment. It cannot authenticate an account. The separate account system below uses server-side Random Forest and SVM verification, its own consent and its own training data. Browser profiles cannot be imported as verified accounts. To run the browser model’s unit tests with Node.js 20 or newer, use `node --test tests/identifier.test.js`. Test fixtures serve only to check the code and are excluded from deployments.
+
 ## Publish to GitHub and Vercel
 
-Start with [DEPLOY.md](DEPLOY.md). On Windows, run **Publish-Windows.cmd** from a clean extraction to create a private GitHub repository and open Vercel. A hosted deployment starts in practice mode until you configure its database and private settings. Use separate data and credentials for local and hosted installations. Only the downloaded source archive needs the publishing helper.
+Start with [DEPLOY.md](DEPLOY.md). On Windows, run **Publish-Windows.cmd** from a clean extraction to create a private GitHub repository and open Vercel. A hosted deployment starts in demo mode until you configure its database and private settings. Use separate data and credentials for local and hosted installations. Only the downloaded source archive needs the publishing helper.
 
 ## Local setup on Windows
 
@@ -44,12 +62,12 @@ If the Python launcher is unavailable, substitute the full path to your Python 3
 
 | Stage | Behaviour |
 | --- | --- |
-| Demo | A visitor types a sentence, then clicks seven targets. Only real measurements appear. Up to 20 results are kept in this tab's session storage. Clear them from History or close the tab. No accounts, training, server uploads or identity scores are involved in practice. |
+| Demo | Enrol and Identify use profiles saved in this browser. Anonymous Practice keeps up to 20 results in this tab until you clear History or close the tab. No account access is granted. |
 | Untrained | A participant signs in with a password. After consent, the server saves paired feature summaries for enrolment. Password-only status remains visible. |
 | Trained | A protected participant must pass both a password check and a fresh behaviour test. A pending session cannot view the dashboard or add enrolment samples. |
 | Paused | Missing model data or an integrity failure blocks verification. An operator must restore verification or perform supervised recovery. |
 
-### Collect paired samples
+### Collect paired samples for account verification
 
 Use **at least two different consenting people**, each with a separate participant account. Keep the browser zoom, input device and screen size consistent. Use the same application and database, preferably on one computer for consistent hardware. Participants can take turns. Do not share passwords.
 
@@ -70,7 +88,7 @@ Use **at least two different consenting people**, each with a separate participa
 
 ## What the ML pipeline measures
 
-The fixed sentence and target task create a paired observation from the **same** participant. No outside datasets are joined. The browser sends 17 numerical summaries to the server after both tasks. Practice results never enter the database. A verification attempt records its decision and model outputs, without adding a training row.
+The fixed sentence and target task create a paired observation from the **same** participant. No outside datasets are joined. During account enrolment or verification, the browser sends 17 numerical summaries to the server after both tasks. Demo results never enter the database. A verification attempt records its decision and model outputs, without adding a training row.
 
 | Feature group | Meaning |
 | --- | --- |
@@ -132,6 +150,7 @@ The optional PostgreSQL integration test uses the pgserver package on Linux. The
 | --- | --- |
 | app.py and schema.sql | Flask routes, authentication, sessions, role checks, SQLite and alerts |
 | learning.py | Feature validation, splits, model training, signing and evaluation |
+| static/identifier.js and static/people.js | Browser-only identification, profile management and consent |
 | static/lab.js | Scoped timing collection, pointer task and practice history |
 | templates/ and static/ | Dashboards, forms, diagrams, CSS and local assets |
 | tests/test_app.py | Isolated integration and metric tests |

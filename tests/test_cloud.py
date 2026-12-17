@@ -24,6 +24,13 @@ class CloudTests(unittest.TestCase):
                 r=c.get("/",base_url=base)
                 self.assertIn(b"Demo mode",r.data)
                 self.assertFalse(r.headers.get("Set-Cookie"))
+                self.assertIn(b'id="testerName"',r.data)
+                self.assertIn(b'id="localConsent" required',r.data)
+                self.assertIn(b'data-kind="identify"',r.data)
+                for asset in ["identifier.js","people.js","people.css","lab.js"]:
+                    with c.get("/static/"+asset,base_url=base) as response:
+                        self.assertEqual(response.status_code,200)
+                self.assertEqual(c.get("/practice",base_url=base).data,r.data)
                 for path in ["/register", "/login", "/admin", "/verify"]:
                     self.assertEqual(c.get(path,base_url=base).status_code,404)
                 self.assertEqual(c.post("/submit",base_url=base,json={}).status_code,404)

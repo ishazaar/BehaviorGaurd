@@ -1,6 +1,6 @@
 # Publish BehavioGuard
 
-This project supports the local SQLite app and a Vercel Flask deployment. The public landing page on an unconfigured deployment is a practice test. **The login, admin and machine learning routes require PostgreSQL and the production settings below.** Preview deployments always stay in demo mode.
+This project supports the local SQLite app and a Vercel Flask deployment. The public landing page on an unconfigured deployment offers browser-only enrolment, identification and anonymous practice. **The account login, admin and server-side machine learning routes require PostgreSQL and the production settings below.** Preview deployments always stay in demo mode.
 
 ## 1. Create your GitHub repository
 
@@ -27,7 +27,7 @@ gh repo create BehavioGuard --private --source=. --remote=origin --push
 
 1. Go to [vercel.com/new](https://vercel.com/new) and sign in. Link GitHub if prompted. Grant access only to the selected repository.
 2. Choose **Import** beside your repo. Keep the root directory at the repository root. The project includes app.py, requirements.txt and vercel.json. Use the Flask preset with the default install and build settings. Do not choose a static output folder.
-3. Choose **Deploy**. Open the resulting production URL. Without the settings below, the site displays **Demo mode**. No user accounts or behavioural data are persisted in this mode.
+3. Choose **Deploy**. Open the resulting production URL. Without the settings below, the site displays **Demo mode**. The server saves no accounts or behaviour data in this mode. Consented demo profiles remain in local storage on the browser that created them. Use the same domain for every round and clear profiles on a shared computer.
 4. Keep the Git connection to deploy future pushes to main. A private GitHub repository does not make the hosted URL private. Check Vercel deployment protection and access settings before inviting anyone.
 
 ## 3. Enable the full application
