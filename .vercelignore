@@ -1,0 +1,17 @@
+.git
+.venv
+.env*
+instance
+__pycache__
+tests/
+*.sqlite*
+*.db*
+*.csv
+*.joblib
+*.pkl
+*.key
+*.pem
+*.cmd
+*.md
+*.zip
+publish.py

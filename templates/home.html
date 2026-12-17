@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="heading"><div><h1 class="long">Welcome, {{user.username}}</h1><p>Your behavioural security overview</p></div>
+<span class="badge">{{ico('ShieldCheck' if user.protected else 'KeyRound',17)}}{{'Trained authentication' if user.protected else 'Untrained · password only'}}</span></div>
+<div class="grid3">
+ {% for label,value,i in [('Saved samples',p.count,'Database'),('Complete sessions',p.finished,'ListChecks'),('Unread alerts',unread,'Bell')] %}
+ <a href="{{'/activity?filter=alerts' if i=='Bell' else '/my-data'}}" class="card statcard"><div class="line">{{label}}{{ico(i,22)}}</div><strong class="stat">{{value}}</strong></a>
+ {% endfor %}
+</div>
+{% if not user.protected %}
+<div class="card panel"><div class="row"><span class="tile purple">{{ico('Fingerprint',24)}}</span><h2>{{'Ready for training' if p.eligible else 'Build your behavioural profile'}}</h2></div>
+<progress value="{{[p.finished,3]|min}}" max="3"></progress>
+{% if p.eligible %}<p>You’ve met the classroom minimum. An administrator can train your models when a second participant is ready. Until then, login uses your password alone.</p>
+{% else %}<p>Complete three paired tests per sign-in across at least three separate sessions. Your latest complete session is kept for evaluation.</p>{% endif %}
+<p>This session · {{p.current}} of 3 samples</p>
+<div class="actionrow">
+{% if p.current>=3 %}<form method="post" action="/logout">{{token()}}<button class="btn">Sign out for next session</button></form>
+{% else %}<a href="/enrol" class="btn">{{ico('Keyboard',18)}}{{'Add samples' if p.eligible else 'Continue enrolment' if user.consent else 'Start enrolment'}}</a>{% endif %}
+<a class="btn secondary" href="/practice">Try demo</a></div>
+</div>
+{% else %}
+<div class="card panel"><div class="line"><h2>Latest behaviour check</h2><a class="link" href="/models/{{user.id}}">View evaluation</a></div>
+{% if last %}<div class="grid3"><div><p>Risk</p><strong class="stat {{last.risk|lower}}">{{last.risk}}</strong></div><div><p>Random Forest score</p><strong class="stat">{{'%.3f'|format(last.forest)}}</strong></div><div><p>SVM margin</p><strong class="stat">{{'%+.3f'|format(last.margin)}}</strong></div></div>
+<p class="small">{{last.created|stamp}} · {{last.label}}. Scores describe model decisions, not certainty of identity.</p>{% else %}<p>No completed checks yet.</p>{% endif %}</div>
+{% endif %}
+<div class="card"><div class="line"><h2>Recent activity</h2><a class="link" href="/activity">View all</a></div>{% include 'events.html' %}</div>
+{% endblock %}

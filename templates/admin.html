@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Security admin{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>Security dashboard</h1><p>Signed in as {{user.username}} · Administrator</p></div><a class="btn secondary" href="/activity?filter=alerts">{{ico("Bell")}}Review alerts</a></div>
+<div class="grid3">
+{% for label,value,i in [('Participants',students|length,'Users'),('Ready for training',eligible,'Database'),('Active verifiers',students|selectattr('model')|list|length,'ShieldCheck')] %}
+<div class="card statcard"><div class="line">{{label}}{{ico(i)}}</div><strong class="stat">{{value}}</strong></div>{% endfor %}
+</div>
+<section class="card">
+<h2>Participant models</h2>
+<p>Training requires two people with three complete sessions each. Training activates verification for the selected account and ends its current sessions.</p>
+{% if students %}
+<div class="tablewrap"><table><thead><tr><th>Participant</th><th>Samples</th><th>Full sessions</th><th>Sign-in mode</th><th>Evaluation</th><th>Action</th></tr></thead><tbody>
+{% for s in students %}<tr><td>{{s.username}}</td><td>{{s.count}}</td><td>{{s.finished}}</td>
+<td>{% if s.model %}<span class="good">Trained</span>{% elif s.protected %}<span class="bad">Paused</span>{% elif s.eligible %}Ready · password only{% else %}Untrained{% endif %}</td>
+<td><a class="link" href="/models/{{s.id}}">{{'View metrics' if s.model else 'View status'}}</a></td>
+<td>{% if eligible>=2 and s.eligible %}
+<form method="post" action="/admin/train/{{s.id}}" data-confirm="Train and activate both models for {{s.username}}? Their existing sessions will end.">{{token()}}<button class="btn tiny">{{'Retrain' if s.model else 'Train & activate'}}</button></form>
+{% else %}<span class="small">{{'Needs another participant' if s.eligible else 'Awaiting samples'}}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty">{{ico('Users',34)}}<h3>No participants yet</h3><p>Sign out and let each participant create an account on this site.</p></div>{% endif %}</section>
+<section class="notice"><div class="row">{{ico('Info')}}<p>Use supervised enrolment. One person should own each participant account. Admin accounts use password authentication and stay outside the training dataset.</p></div></section>
+{% endblock %}

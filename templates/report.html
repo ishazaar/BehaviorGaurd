@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Model evaluation{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>Model evaluation</h1><p class="long">{{person.username}}{% if r %} · Trained {{row.created|stamp}}{% endif %}</p></div>
+<span class="badge">{{ico('ChartColumn',17)}}{{'Trained authentication' if r else ('Paused' if person.protected else 'Untrained')}}</span></div>
+{% if not r %}
+<section class="card"><h2>{{'Retraining required' if person.protected else 'Waiting for training'}}</h2>
+<p>{{p.count}} samples saved across {{p.finished}} complete sessions{% if p.count>p.finished*3 %} and one or more partial sessions{% endif %}. Two people must each complete three sessions before an administrator can train the models.</p>
+<p>Performance metrics appear after training and evaluation on held-out samples.</p>
+<a class="btn secondary" href="{{'/admin' if user.admin else '/'}}">Back to dashboard</a></section>
+{% else %}
+<div class="grid3">{% for label,value in [('Participants',r.people),('Training samples',r.fit),('Held-out samples',r.test)] %}<div class="card statcard"><span class="muted">{{label}}</span><strong class="stat">{{value}}</strong></div>{% endfor %}</div>
+<div class="card">
+<h2>Held-out performance</h2><p>The last complete session of each participant was reserved for testing. This gives {{r.genuine}} genuine and {{r.test-r.genuine}} comparison samples. Small test sets give uncertain estimates.</p>
+<div class="tablewrap"><table><thead><tr><th>Verifier</th>{% for field in ['Accuracy','Precision','Recall','F1','FAR','FRR'] %}<th>{{field}}</th>{% endfor %}</tr></thead><tbody>
+{% for title,m in r.metrics.items() %}<tr><td><strong>{{title}}</strong></td>{% for field in ['accuracy','precision','recall','f1','far','frr'] %}<td>{{'%.1f%%'|format(m[field]*100) if m[field] is not none else 'Undefined'}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<p class="note">FAR is the share of comparison samples accepted. FRR is the share of genuine samples rejected. Precision is undefined if no samples are accepted.</p>
+</div>
+<div class="split">
+<section class="card"><h2>Confusion matrices</h2><p>Counts for the held-out samples</p>
+{% for label,m in r.metrics.items() %}<details {{'open' if loop.last}}><summary>{{label}}</summary>
+<div class="tablewrap"><table><thead><tr><th>Actual</th><th>Accepted</th><th>Declined</th></tr></thead><tbody>
+<tr><td>Genuine</td><td class="good">{{m.tp}}</td><td class="bad">{{m.fn}}</td></tr><tr><td>Other person</td><td class="bad">{{m.fp}}</td><td class="good">{{m.tn}}</td></tr></tbody></table></div></details>{% endfor %}</section>
+<section class="card"><h2>Random Forest features</h2><p>Top five by impurity-based importance</p>
+{% for field,value in (r.importance|dictsort(by='value',reverse=true))[:5] %}<div class="line"><span>{{field|replace('_',' ')}}</span><b>{{'%.1f%%'|format(value*100)}}</b></div><progress aria-label="{{field}}" max="1" value="{{value}}"></progress>{% endfor %}</section>
+</div>
+<section class="card panel"><h2>How access is decided</h2><p>Low risk requires a Random Forest score of at least 0.60 and a non-negative SVM margin. A disagreement raises an elevated-risk alert. Two negative decisions raise a high-risk alert. Only low-risk checks grant access. These are classroom thresholds, not calibrated probabilities.</p></section>
+{% endif %}
+{% endblock %}

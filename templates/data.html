@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}My data{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>My data</h1><p>{{user.username}} · {{p.count}} personal samples</p></div></div>
+<div class="split">
+<section class="card"><h2>Behavioural measurements</h2><p>Download your numerical features, session numbers and timestamps as a CSV file. Partial sessions appear in the export but are excluded from training.</p>
+<p>Keep exports private. Deleting a profile here cannot remove copies you have downloaded.</p>
+<form method="post" action="/export">{{token()}}<button class="btn secondary" {{'disabled' if not p.count}}>{{ico('Download')}}Export my samples</button></form>
+{% if user.consent %}<p class="note">Consent recorded on {{user.consent|stamp}}.</p>{% endif %}</section>
+<section class="card"><h2>Withdraw and delete profile</h2>
+<p>This removes your enrolment samples, stored scores and all models trained on your data. Other affected accounts pause until an administrator intervenes. Your account returns to password-only enrolment and you will be signed out. Security event labels and dates remain.</p>
+{% if user.consent %}<form action="/withdraw" method="post" class="stack">{{token()}}<label>Current password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+<label><input type="checkbox" required name="confirm" value="yes">Permanently delete my profile</label><button class="btn danger">{{ico('Trash2')}}Withdraw consent</button></form>
+{% else %}<p>You have no enrolment data to delete.</p>{% endif %}</section>
+</div>{% endblock %}

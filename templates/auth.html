@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{'Create account' if signup else 'Sign in'}}{% endblock %}
+{% block content %}
+<div class="auth">
+ <div class="art"><canvas class="wave" aria-hidden="true"></canvas>
+ <div class="glass">{{ico("Fingerprint",32)}}</div><h2>Typing rhythm.<br>Mouse movement.</h2>
+ <p>Learn how your everyday movements can help verify your identity. Try a practice test before you enrol.</p></div>
+ <section>
+ <h1>{{'Create account' if signup else 'Sign in'}}</h1>
+ <p>{{'Start with a participant account. You can opt in to enrolment later.' if signup else 'Use your participant or administrator account.'}}</p>
+ <form class="stack" method="post">{{token()}}
+ <label>Username<input required name="username" autocomplete="username" autofocus minlength="3" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9_]{2,29}" title="Start with a letter. Use 3–30 letters, numbers or underscores.">{% if signup %}<small>3–30 letters, numbers or underscores. Start with a letter.</small>{% endif %}</label>
+ <label>Password<input required name="password" type="password" autocomplete="{{'new-password' if signup else 'current-password'}}" {% if signup %}minlength="12"{% endif %} maxlength="128">{% if signup %}<small>Use a unique passphrase of 12–128 characters.</small>{% endif %}</label>
+ {% if signup %}<label>Confirm password<input required name="confirm" autocomplete="new-password" type="password" minlength="12" maxlength="128"></label>{% endif %}
+ {% if signup and config.HOSTED %}<label>Class invitation code<input required name="invite" type="password" autocomplete="off" maxlength="128"></label>{% endif %}
+ <button class="btn">{{ico('LockKeyhole',17)}}{{'Create account' if signup else 'Sign in'}}</button>
+ </form>
+ <p class="switch">{{'Already registered?' if signup else 'New to BehavioGuard?'}} <a class="link" href="{{'/login' if signup else '/register'}}">{{'Sign in' if signup else 'Create account'}}</a></p>
+ </section>
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% if recent %}
+<div class="tablewrap"><table><thead><tr><th>Time</th>{% if user.admin %}<th>Account</th>{% endif %}<th>Event</th><th>Risk</th><th>Alert</th></tr></thead><tbody>
+{% for e in recent %}<tr><td class="small">{{e.created|stamp}}</td>{% if user.admin %}<td>{{e.username}}</td>{% endif %}<td>{{e.label}}</td><td class="{{(e.risk or '')|lower}}">{{e.risk or '—'}}</td>
+<td>{% if e.alert %}{% if (e.reviewed if user.admin else e.seen) %}Reviewed{% else %}<span class="bad">{{ico('Bell',16)}} New</span>{% endif %}{% else %}—{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<div class="empty">{{ico('ShieldCheck',32)}}<h3>No events here yet</h3></div>{% endif %}

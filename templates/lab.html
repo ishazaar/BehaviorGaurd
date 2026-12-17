@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block scripts %}<script defer src="/static/lab.js"></script>{% endblock %}
+{% block content %}
+<div id="lab" data-mode="{{mode}}" {% if mode!='practice' %}data-csrf="{{csrf}}"{% endif %}>
+<div class="heading">
+ <div><h1>{{ {'practice':'Behaviour test','enrol':'Behavioural enrolment','verify':'Identity check'}[mode] }}</h1>
+ {% if mode=='enrol' %}<p>Session {{p.finished+1}} · Sample {{p.current+1}} of 3 · Password-only access</p>{% elif mode=='verify' %}<p>Trained verification · Complete both tasks to sign in.</p>{% endif %}</div>
+ <ol id="steps" aria-label="Progress">{% for s in ['Typing','Mouse','Results'] %}<li class="{{'on' if loop.first}}"><b>{{loop.index}}</b>{{s}}</li>{% endfor %}</ol>
+</div>
+<noscript>This test needs JavaScript to measure key and pointer timings.</noscript>
+<div class="columns" id="tasks">
+ <section class="card task">
+  <div class="line">
+   <div class="row"><span class="tile purple" id="taskIcon">{{ico('Keyboard',24)}}{{ico('Mouse',24)}}</span>
+     <h2 id="taskTitle">Keystroke dynamics</h2></div>
+   <button class="restart" id="restart" title="Restart both tasks">{{ico('RotateCcw',16)}}Restart</button>
+  </div>
+  <section id="typing">
+   <p id="instruction">Use your physical keyboard to type the sentence at your natural pace.</p>
+   <div class="phraseBox" id="box">
+    <div id="phrase" aria-hidden="true">{{phrase}}</div>
+    <input id="entry" aria-label="Type {{phrase}}" aria-describedby="instruction" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" autocorrect="off" maxlength="125">
+    <div class="row line hint"><span id="typehint">Start typing to begin</span><span id="counter">0 / {{phrase|length}}</span></div>
+   </div>
+   <div id="keyboard" aria-hidden="true"></div>
+   <div id="next" hidden class="row line"><span class="good row">{{ico("CircleCheck",18)}}Typing complete</span><button class="btn" id="toMouse">Continue to mouse</button></div>
+  </section>
+  <section id="pointer" hidden>
+   <p>Click each target as it appears. Use a mouse or trackpad.</p>
+   <div id="field"><canvas id="trail"></canvas><button id="target" aria-label="Target 1">1</button></div>
+   <div class="line hint"><span id="pointerhint">Click target 1 to begin</span><span id="targetsDone">0 / 7</span></div>
+  </section>
+  <p role="alert" id="problem" class="flash error" hidden></p>
+ </section>
+ <aside class="card metrics">
+  <div class="line"><h2>Live metrics</h2><span class="pulse">{{ico('Activity',22)}}</span></div>
+  <div id="readings"></div>
+  <div class="listen"><i></i><span id="status" aria-live="polite">Waiting for input</span></div>
+ </aside>
+</div>
+<section id="results" hidden aria-live="polite"></section>
+{% if mode=='practice' %}
+<section class="ribbon"><canvas class="wave" aria-hidden="true"></canvas>
+<div class="row"><span class="glass">{{ico('ShieldCheck',26)}}</span><div><h3>Private by design</h3>
+<p>This demo keeps measurements in this tab. It doesn’t save typed text or verify your identity.</p></div></div></section>
+{% else %}<p class="footnote">{{ico('LockKeyhole',17)}} Only summary measurements from this test are sent. {{'Samples are saved for training.' if mode=='enrol' else 'Verification samples are never added to training.'}}</p>{% endif %}
+</div>
+{% if mode=='practice' %}
+<section id="history" hidden><div class="heading"><h1>Test history</h1><button id="clear" class="btn secondary">{{ico("Trash2",16)}}Clear history</button></div>
+<div class="card"><div class="line"><h2>This tab</h2><button id="again" class="btn">New test</button></div><p>Up to 20 completed tests are kept until you close this tab.</p><div id="past"></div></div></section>
+<dialog id="guide"><div class="line"><h2>How it works</h2><button class="square" data-close aria-label="Close">{{ico("X")}}</button></div>
+<h3>1. Type the sentence</h3><p>Use a physical keyboard. The purple key shows what comes next. Use Backspace to correct mistakes. The test measures key holds, the gaps between keys, speed and accuracy.</p>
+<h3>2. Click seven targets</h3><p>Use a mouse or trackpad. The test measures movement speed, path efficiency, click duration and the time between clicks.</p>
+<h3>3. Review your measurements</h3><p>Only this tab holds your demo results. In the configured Flask app, enrolment collects samples with consent and an administrator trains Random Forest and SVM models. Identity verification is available only there.</p><button class="btn" data-close>Got it</button></dialog>
+{% endif %}
+{% endblock %}

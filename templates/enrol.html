@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Enrolment{% endblock %}
+{% block content %}
+<section class="card narrow">
+{% if not user.consent %}
+<div class="row"><span class="tile purple">{{ico('Fingerprint',25)}}</span><h2>Before you enrol</h2></div>
+<div class="textstack topgap">
+<p>Use a physical keyboard and a mouse or trackpad. Each sample involves one sentence and seven targets. Complete three samples before signing out.</p>
+<p>BehavioGuard saves timing, correction counts and movement summaries with your account in {{'the project’s hosted PostgreSQL database' if config.HOSTED else 'the local SQLite database'}}. It never stores the text you type in the task or your pointer path.</p>
+<p>Your samples train and evaluate your own verifier and serve as comparison examples for other participants. The administrator can see your progress, evaluation and security events.</p>
+<p>{{'Samples stay in the hosted database until deleted. The hosting provider may retain backups.' if config.HOSTED else 'Samples stay on this computer until deleted.'}} You can withdraw from My data. This also removes any trained models that used your samples.</p>
+</div>
+<form method="post" class="stack">{{token()}}<label><input type="checkbox" value="yes" name="agree" required>I consent to this collection and use of my behavioural measurements.</label><button class="btn">Start first sample</button><a href="/practice" class="link">Practise without enrolling</a></form>
+{% else %}
+<h2 class="row good">{{ico('CircleCheck',26)}}Session complete</h2><p>You saved all three samples. You have completed {{p.finished}} enrolment session{{'s' if p.finished!=1}}.</p>
+{% if p.eligible %}<p>Once two participants are ready, the administrator can train your models. Collect more sessions on different days for a better evaluation.</p>{% else %}<p>Sign out now and return later. Each login starts a new collection session.</p>{% endif %}
+<div class="actionrow"><form method="post" action="/logout">{{token()}}<button class="btn">Sign out</button></form><a class="link" href="/">Overview</a></div>
+{% endif %}</section>{% endblock %}

@@ -1,0 +1,17 @@
+instance/
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db*
+*.sqlite*
+*.csv
+*.joblib
+.vercel/
+.env.*
+*.pem
+*.key
+*.pkl
+*.zip
+.pgdata/
+.DS_Store

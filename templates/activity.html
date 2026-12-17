@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Security activity{% endblock %}
+{% block content %}
+<div class="heading"><div><h1>{{'Security alerts' if alerts else 'Activity history'}}</h1><p>{{'All accounts' if user.admin else user.username}} · {{unread}} unread alerts</p></div>
+<a class="btn secondary" href="{{'/activity' if alerts else '/activity?filter=alerts'}}">{{ico('History' if alerts else 'Bell')}}{{'Show all activity' if alerts else 'Alerts only'}}</a></div>
+<section class="card"><div class="line"><h2>{{'Alerts' if alerts else 'Events'}}</h2>
+{% if unread %}<form action="/review" method="post">{{token()}}<button class="link">{{ico('CheckCheck')}} Mark all alerts reviewed</button></form>{% endif %}</div>
+{% include 'events.html' %}
+{% if page>1 or more %}<div class="actionrow">{% if page>1 %}<a class="link" href="?page={{page-1}}&filter={{'alerts' if alerts}}">Newer</a>{% endif %}{% if more %}<a class="link" href="?page={{page+1}}&filter={{'alerts' if alerts}}">Older</a>{% endif %}</div>{% endif %}
+</section>{% endblock %}

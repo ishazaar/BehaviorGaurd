@@ -1,0 +1,49 @@
+{% macro ico(name,size=20) -%}<svg aria-hidden="true" class="icon" height="{{size}}" width="{{size}}"><use href="/static/icons.svg#{{name}}"/></svg>{%- endmacro %}
+{% macro token() -%}<input type="hidden" name="_csrf" value="{{csrf}}">{%- endmacro %}
+{% macro nav(url,icon,label,active) -%}<a class="navlink {{'active' if active}}" href="{{url}}">{{ico(icon,18)}}{{label}}</a>{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Behaviour lab{% endblock %} · BehavioGuard</title>
+<link rel="icon" href="/static/brand.svg"><link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/ui.js"></script>
+{% block scripts %}{% endblock %}
+</head>
+<body>
+<header><div class="wrap head">
+<a class="brand" href="{{'/' if not standalone else './'}}"><img width="36" height="40" src="/static/brand.svg" alt="">BehavioGuard</a>
+{% if mode=='practice' %}
+<nav aria-label="Practice">
+<button id="testNav" class="navlink active">{{ico("Keyboard",19)}}Behaviour test</button>
+<button id="historyNav" class="navlink">{{ico("History",18)}}History</button>
+<button data-open="guide" class="navlink">{{ico("CircleHelp",18)}}How it works</button>
+</nav>
+{% elif user and user.stage == 'full' %}
+<nav aria-label="Main">
+{% if user.admin %}
+{{nav('/admin','LayoutDashboard','Admin',request.endpoint=='admin')}}
+{% else %}
+{{nav('/','LayoutDashboard','Overview',request.endpoint=='home')}}
+{% if not user.protected %}{{nav('/enrol','Fingerprint','Enrolment',request.endpoint=='enrol')}}{% endif %}
+{{nav('/models/' ~ user.id,'ChartColumn','Models',request.endpoint=='report')}}
+{{nav('/my-data','Database','My data',request.endpoint=='my_data')}}
+{% endif %}
+{{nav('/activity','History','Activity',request.endpoint=='activity')}}
+</nav>
+{% endif %}
+<div class="tools">
+{% if mode=='practice' %}
+<span class="badge demo">{{ico('FlaskConical',16)}} Demo mode</span>
+{% if not standalone %}<a class="link" href="/">{{"Back to app" if user else "Sign in"}}</a>{% endif %}
+{% elif user %}
+{% if user.stage=='full' %}<a class="square notification" aria-label="Security alerts, {{unread}} unread" title="Security alerts" href="/activity?filter=alerts">{{ico('Bell')}}{% if unread %}<b>{{unread}}</b>{% endif %}</a>{% endif %}
+<form method="post" action="/logout">{{token()}}<button class="square" title="Sign out" aria-label="Sign out">{{ico('LogOut')}}</button></form>
+{% else %}<a class="link" href="/practice">Try demo</a>{% endif %}
+<button class="square" id="theme" title="Switch colour theme" aria-label="Switch colour theme">{{ico("Moon")}}{{ico("Sun")}}</button>
+</div></div></header>
+<main class="wrap">
+{% for type,message in get_flashed_messages(with_categories=true) %}<p class="flash {{type}}" role="status">{{message}}</p>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+</body></html>
