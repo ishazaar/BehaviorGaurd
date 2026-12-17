@@ -95,7 +95,7 @@ class AppTest(unittest.TestCase):
         with self.app.app_context():
             r = json.loads(one('SELECT report FROM models WHERE uid=1')[0])
             self.assertEqual((r['fit'],r['test'],r['people']), (12,6,2))
-            self.assertEqual(len(r['metrics']),3)
+            self.assertEqual(set(r['metrics']),{'Hybrid Transformer-CNN','Random Forest baseline','SVM baseline'})
         self.logout()
 
     def test_register_auth_and_privileges(self):
@@ -188,6 +188,13 @@ class AppTest(unittest.TestCase):
         result = self.app.test_cli_runner().invoke(args=['reset-profile','first','--yes'])
         self.assertEqual(result.exit_code,0)
         self.assertEqual(self.login('first').location,'/')
+
+    def test_legacy_verifier_pauses_access_until_retrained(self):
+        self.prepare_models()
+        with self.app.app_context():
+            sql("UPDATE models SET version='previous'")
+        self.assertEqual(self.login('first').status_code, 403)
+        self.assertNotIn(b'Trained authentication', self.c.get('/').data)
 
     def test_model_tamper_rejected_before_deserialization(self):
         self.prepare_models()

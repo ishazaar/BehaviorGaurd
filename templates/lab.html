@@ -22,7 +22,7 @@
  <section class="card task">
   <div class="line">
    <div class="row"><span class="tile purple" id="taskIcon">{{ico('Keyboard',24)}}{{ico('Mouse',24)}}</span>
-     <h2 id="taskTitle">Keystroke dynamics</h2></div>
+     <h2 id="taskTitle">Space stories</h2></div>
    <button class="restart" id="restart" title="Restart both tasks">{{ico('RotateCcw',16)}}Restart</button>
   </div>
   <section id="typing">
@@ -36,9 +36,9 @@
    <div id="next" hidden class="row line"><span class="good row">{{ico("CircleCheck",18)}}Typing complete</span><button class="btn" id="toMouse">Continue to mouse</button></div>
   </section>
   <section id="pointer" hidden>
-   <p>Click each target as it appears. Use a mouse or trackpad.</p>
-   <div id="field"><canvas id="trail"></canvas><button id="target" aria-label="Target 1">1</button></div>
-   <div class="line hint"><span id="pointerhint">Click target 1 to begin</span><span id="targetsDone">0 / 7</span></div>
+   <p>Collect seven stars to draw your constellation. Click each glowing star at your own pace.</p>
+   <div id="field"><canvas id="trail"></canvas><button id="target" aria-label="Target 1"><svg aria-hidden="true" viewBox="0 0 64 64"><path d="M32 2 41 21 62 24 47 39 51 60 32 50 13 60 17 39 2 24 23 21Z"/></svg><span>1</span></button></div>
+   <div class="line hint"><span id="pointerhint">Catch the first star</span><span id="targetsDone">0 / 7</span></div>
   </section>
   <p role="alert" id="problem" class="flash error" hidden></p>
  </section>
@@ -62,8 +62,8 @@
 <dialog id="guide"><div class="line"><h2>How it works</h2><button class="square" data-close aria-label="Close">{{ico("X")}}</button></div>
 <h3>1. Enrol two people</h3><p>Choose Enrol, enter a unique name or nickname and agree to save measurements. Complete at least three samples per person using the same browser and equipment. You can also choose Practice to try one round without saving a profile.</p>
 <h3>2. Type the sentence</h3><p>Use a physical keyboard. The purple key shows what comes next. Use Backspace to correct mistakes. The test measures key holds, the gaps between keys, speed and accuracy.</p>
-<h3>3. Click seven targets</h3><p>Use a mouse or trackpad. The test measures movement speed, path efficiency, click duration and the time between clicks.</p>
-<h3>4. Identify a tester</h3><p>Take a new test. A nearest-neighbour model compares the measurements with enrolled samples. It can get the name wrong or return Uncertain. An optional name is checked only after prediction. This demo never grants account access.</p>
+<h3>3. Catch seven stars</h3><p>Use a mouse or trackpad. The test measures movement speed, path efficiency, click duration and the time between clicks.</p>
+<h3>4. Identify a tester</h3><p>Take a new test. The Hybrid Transformer-CNN learns from your saved samples in this browser and compares the new round with those profiles. It can get the name wrong or return Uncertain. An optional name is checked only after prediction. This demo never grants account access.</p>
 <h3>5. Clear shared data</h3><p>Names and summaries stay in this browser until deleted. Use Clear all under Saved profiles or remove an individual profile. Clear practice history separately.</p><button class="btn" data-close>Got it</button></dialog>
 {% endif %}
 {% endblock %}

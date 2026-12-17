@@ -2,8 +2,45 @@
 // Capture is scoped to the visible typing field and target board. Key names and
 // pointer coordinates are transient. Only numerical summaries leave this page.
 const mode = $("lab").dataset.mode,
-  practice = mode === "practice",
-  phrase = $("phrase").textContent;
+  practice = mode === "practice";
+const stories = [
+  "a tiny alien ordered pancakes for dinner",
+  "the moon is made of cookies and stardust",
+  "our little spaceship runs on mango juice",
+  "a little fox just won a trip to the moon",
+  "a space pirate just stole my lucky socks",
+  "a tiny robot made me a galaxy of waffles",
+  "this little comet has a pocket of wishes",
+];
+let phrase = stories[0],
+  route;
+function nextMission() {
+  // Keep sentence lengths and the seven-star path length comparable.
+  let lastStory = phrase,
+    lastPath = -1;
+  try {
+    lastStory = sessionStorage.getItem("bg-story") || lastStory;
+    lastPath = Number(sessionStorage.getItem("bg-orbit") ?? -1);
+  } catch {}
+  const choices = stories.filter((s) => s !== lastStory);
+  phrase = choices[Math.floor(Math.random() * choices.length)];
+  const path = (lastPath + 1 + Math.floor(Math.random() * 7)) % 8;
+  try {
+    sessionStorage.setItem("bg-story", phrase);
+    sessionStorage.setItem("bg-orbit", String(path));
+  } catch {}
+  route = [
+    [15, 29],
+    [54, 78],
+    [84, 32],
+    [44, 19],
+    [22, 78],
+    [58, 47],
+    [83, 79],
+  ].map(([x, y]) => [path & 1 ? 100 - x : x, path & 2 ? 100 - y : y]);
+  if (path & 4) route.reverse();
+  entry.setAttribute("aria-label", "Type " + phrase);
+}
 const entry = $("entry"),
   board = $("keyboard"),
   field = $("field"),
@@ -137,6 +174,7 @@ async function post(path, payload = {}) {
 }
 async function start(focus = true) {
   const attempt = ++serial;
+  nextMission();
   nonce = null;
   letters = [];
   strokes = [];
@@ -155,7 +193,7 @@ async function start(focus = true) {
   $("pointer").hidden = true;
   $("next").hidden = true;
   $("taskIcon").classList.remove("mouse");
-  $("taskTitle").textContent = "Keystroke dynamics";
+  $("taskTitle").textContent = "Space stories";
   $("restart").disabled = false;
   entry.disabled = true;
   createMetrics(keyboardMetrics);
@@ -316,7 +354,7 @@ $("toMouse").onclick = () => {
   warn();
   $("typing").hidden = true;
   $("pointer").hidden = false;
-  $("taskTitle").textContent = "Mouse dynamics";
+  $("taskTitle").textContent = "Star hunt";
   $("taskIcon").classList.add("mouse");
   statusText("Waiting for first click");
   createMetrics(mouseMetrics);
@@ -326,7 +364,7 @@ $("toMouse").onclick = () => {
   distance = direct = 0;
   speedSeq = [];
   down = null;
-  $("pointerhint").textContent = "Click target 1 to begin";
+  $("pointerhint").textContent = "Catch the first star";
   $("targetsDone").textContent = "0 / 7";
   target.hidden = false;
   place();
@@ -334,8 +372,10 @@ $("toMouse").onclick = () => {
 };
 function place() {
   const i = taps.length;
-  target.textContent = String(i + 1);
-  target.className = "pos" + i;
+  target.querySelector("span").textContent = String(i + 1);
+  const [x, y] = route[i];
+  target.style.left = x + "%";
+  target.style.top = y + "%";
   target.setAttribute("aria-label", "Target " + (i + 1));
 }
 function draw() {
@@ -344,16 +384,22 @@ function draw() {
   c.width = field.clientWidth * 2;
   c.height = field.clientHeight * 2;
   ctx.scale(2, 2);
-  ctx.strokeStyle = "#907df0";
+  ctx.strokeStyle = "#9ceaff";
   ctx.lineWidth = 2;
   ctx.lineJoin = "round";
   ctx.beginPath();
   track.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   ctx.stroke();
   for (const p of taps) {
-    ctx.fillStyle = "#7453ee";
+    ctx.fillStyle = "#ffdf83";
+    ctx.shadowColor = "#f7bf52";
+    ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    for (let j = 0; j < 10; j++) {
+      const a = ((j - 2.5) * Math.PI) / 5,
+        r = j % 2 ? 5 : 11;
+      ctx.lineTo(p.x + r * Math.cos(a), p.y + r * Math.sin(a));
+    }
     ctx.fill();
   }
 }
@@ -426,7 +472,16 @@ target.onpointerup = async (e) => {
   const mouseVals = [count > 1 ? speed : NaN, eff * 100, average(holds), average(intervals)];
   values(mouseVals);
   statusText("Measuring movement", true);
-  $("pointerhint").textContent = "Click the next target";
+  $("pointerhint").textContent =
+    [
+      "",
+      "First star! Keep going",
+      "Two stars in orbit",
+      "Three stars collected",
+      "Over halfway!",
+      "Two more to go",
+      "Last star!",
+    ][count] || "Complete";
   $("targetsDone").textContent = count + " / 7";
   if (count < 7) {
     place();
@@ -456,11 +511,13 @@ target.onpointerup = async (e) => {
   submitting = true;
   $("restart").disabled = true;
   statusText("Processing sample");
-  $("pointerhint").textContent = "All targets reached";
+  $("pointerhint").textContent = "Constellation complete!";
   const item = { date: Date.now(), typing: typingValues, mouse: mouseVals };
+  const current = serial;
   try {
     if (practice) {
-      const data = People.finish(Identifier.summarise(strokes, taps, features));
+      const data = await People.finish(Identifier.summarise(strokes, taps, features));
+      if (current !== serial) return;
       if (data.kind === "practice") saveHistory(item);
       result(item, data);
       return;
@@ -472,6 +529,7 @@ target.onpointerup = async (e) => {
     }
     result(item, response);
   } catch (e) {
+    if (current !== serial) return;
     warn(e.message);
     $("restart").disabled = false;
     statusText("Submission failed");
@@ -492,6 +550,7 @@ function summary(schema, vals) {
     .join("");
 }
 function resetRound() {
+  serial++;
   down = null;
   finished = true;
   entry.disabled = true;
@@ -513,12 +572,22 @@ function result(item, data) {
   $("tasks").hidden = true;
   $("results").hidden = false;
   const failed = mode === "verify";
-  const title = practice ? "" : failed ? "Verification declined" : "Sample saved";
+  const title = practice
+    ? ""
+    : failed
+      ? data.uncertain
+        ? "Uncertain · access paused"
+        : "Verification declined"
+      : "Sample saved";
   const explanation = practice
     ? ""
     : failed
       ? data.remaining
-        ? "Access is restricted. Attempts remaining here: " + data.remaining
+        ? (data.uncertain
+            ? "The pattern was unfamiliar or the score was inconclusive. Try at your normal pace on the same device. "
+            : "Access is restricted. ") +
+          "Attempts remaining here: " +
+          data.remaining
         : "Sign in again to retry or ask your administrator for help."
       : "Sample " + data.saved + " of 3 in this session. Total samples saved: " + data.total + ".";
   let action = practice
@@ -543,7 +612,14 @@ function result(item, data) {
     "</div><div><h3>Mouse dynamics</h3>" +
     summary(mouseMetrics, item.mouse) +
     "</div></div></div>";
-  if (practice) return People.present(data);
+  if (practice) {
+    People.present(data);
+    const won = document.createElement("div");
+    won.className = "starsDone";
+    won.textContent = "★ ★ ★ ★ ★ ★ ★   ·   Constellation complete";
+    $("results").querySelector(".split").before(won);
+    return;
+  }
   $("repeat").onclick = () => {
     if (failed && !data.remaining) location.assign("/login");
     else if (mode === "enrol") location.assign("/enrol");

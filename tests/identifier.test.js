@@ -49,3 +49,32 @@ test("malformed input is rejected", () => {
     assert.deepEqual(model.predict([group(a), group(b)], sample), { reason: "invalid" });
   }
 });
+
+const net = require("../static/hybrid.js");
+test("attention, feed-forward and convolution gradients agree with finite differences", () => {
+  const p = net.init(3),
+    dz = net.empty(p);
+  const x = Array.from({ length: 10 }, (_, i) => Math.sin(i * 2));
+  const loss = () => -Math.log(net.run(p, x)[1]);
+  net.run(p, x, dz, 1);
+  for (let i = 0; i < p.length; i++) {
+    for (const j of [0, Math.floor(p[i].length / 2), p[i].length - 1]) {
+      const w = p[i][j],
+        eps = 1e-5;
+      p[i][j] = w + eps;
+      const high = loss();
+      p[i][j] = w - eps;
+      const low = loss();
+      p[i][j] = w;
+      assert.ok(Math.abs((high - low) / (2 * eps) - dz[i][j]) < 1e-6, "layer " + i);
+    }
+  }
+});
+test("new samples update the hybrid model and the classifier supports three people", () => {
+  const c = [38, 7, 10, 48, 11, 52, 3, 330, 0.9, 10];
+  const sets = [group(a), group(b), group(c)];
+  assert.deepEqual(model.predict(sets, c), { index: 2 });
+  const w = net.init(3),
+    fit = net.train(sets.map((g) => g.map((row) => row.map((v) => v / 100))));
+  fit.forEach((matrix, i) => assert.notDeepEqual(matrix, w[i]));
+});

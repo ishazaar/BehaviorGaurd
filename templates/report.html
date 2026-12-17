@@ -21,9 +21,11 @@
 {% for label,m in r.metrics.items() %}<details {{'open' if loop.last}}><summary>{{label}}</summary>
 <div class="tablewrap"><table><thead><tr><th>Actual</th><th>Accepted</th><th>Declined</th></tr></thead><tbody>
 <tr><td>Genuine</td><td class="good">{{m.tp}}</td><td class="bad">{{m.fn}}</td></tr><tr><td>Other person</td><td class="bad">{{m.fp}}</td><td class="good">{{m.tn}}</td></tr></tbody></table></div></details>{% endfor %}</section>
-<section class="card"><h2>Random Forest features</h2><p>Top five by impurity-based importance</p>
-{% for field,value in (r.importance|dictsort(by='value',reverse=true))[:5] %}<div class="line"><span>{{field|replace('_',' ')}}</span><b>{{'%.1f%%'|format(value*100)}}</b></div><progress aria-label="{{field}}" max="1" value="{{value}}"></progress>{% endfor %}</section>
+<section class="card"><h2>Hybrid Transformer-CNN</h2>
+<p>Attention connects the 17 measurements across both tasks. A one-dimensional convolution learns short combinations of adjacent features. The held-out evaluation includes the same threshold and unfamiliar-pattern check used at sign-in.</p>
+<p>Random Forest and SVM are comparison models. Only the hybrid verifier makes the behavioural decision.</p></section>
 </div>
-<section class="card panel"><h2>How access is decided</h2><p>Low risk requires a Random Forest score of at least 0.60 and a non-negative SVM margin. A disagreement raises an elevated-risk alert. Two negative decisions raise a high-risk alert. Only low-risk checks grant access. These are classroom thresholds, not calibrated probabilities.</p></section>
+<section class="card panel"><h2>How access is decided</h2>
+<p>The hybrid score must reach 0.65 and the pattern must fall within the genuine training range (distance limit {{'%.2f'|format(r.radius)}}). Unfamiliar patterns and borderline scores produce an uncertain result. Only a low-risk decision grants access. Scores are uncalibrated and small test sets can be misleading.</p></section>
 {% endif %}
 {% endblock %}

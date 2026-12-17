@@ -194,3 +194,41 @@
     flex-wrap: wrap;
   }
 }
+.modelGuide {
+  margin-top: 20px;
+  padding: 19px var(--pad);
+  font-size: 0.96rem;
+}
+.modelGuide summary {
+  color: var(--v);
+}
+.modelGuide summary svg {
+  margin: 0 6px 3px;
+}
+.modelGuide summary span {
+  float: right;
+  color: var(--muted);
+  font-weight: normal;
+}
+.modelGuide .research {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 18px;
+  font-size: 0.9rem;
+}
+.modelGuide .link {
+  text-decoration: underline;
+}
+.starsDone {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--v);
+  margin-top: 18px;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .modelGuide summary span {
+    display: none;
+  }
+}

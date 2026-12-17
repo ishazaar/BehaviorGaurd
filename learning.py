@@ -5,6 +5,7 @@ import io
 import json
 import math
 
+import hybrid
 import joblib
 import numpy as np
 import sklearn
@@ -14,10 +15,11 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-PHRASE = "the quick brown fox jumps over the lazy dog"
+PHRASE = "a tiny alien ordered pancakes for dinner"
+VERSION = "hybrid-v2-" + sklearn.__version__
 MIN_ROUNDS = 3
 SAMPLES_PER_ROUND = 3
-THRESHOLD = 0.60
+THRESHOLD = 0.65
 BOUNDS = {
     "hold_ms": (1, 5000), "hold_sd": (0, 5000),
     "flight_ms": (-5000, 5000), "flight_sd": (0, 10000),
@@ -55,9 +57,8 @@ def measure(y, guesses):
 
 
 def evaluate(model, x):
-    forest = model["rf"].predict_proba(x)[:, 1]
-    margin = model["svm"].decision_function(x)
-    return forest, margin, (forest >= THRESHOLD) & (margin >= 0)
+    score, familiar = hybrid.score(model["hybrid"], x)
+    return score, familiar, (score >= THRESHOLD) & familiar
 
 
 def train(rows, uid):
@@ -83,20 +84,20 @@ def train(rows, uid):
 
     x, y = arrays(fit)
     xt, yt = arrays(test)
-    model = {
-        "rf": RandomForestClassifier(n_estimators=160, random_state=37, class_weight="balanced", n_jobs=1),
-        "svm": make_pipeline(StandardScaler(), SVC(C=1.0, kernel="rbf", class_weight="balanced")),
-        "version": sklearn.__version__, "schema": COLUMNS, "threshold": THRESHOLD,
-    }
-    model["rf"].fit(x, y)
-    model["svm"].fit(x, y)
-    prob, margin, accept = evaluate(model, xt)
+    # Traditional pipelines are evaluation baselines only. Neither votes on login.
+    rf = RandomForestClassifier(n_estimators=160, random_state=37, class_weight="balanced", n_jobs=1)
+    svm = make_pipeline(StandardScaler(), SVC(C=1.0, kernel="rbf", class_weight="balanced"))
+    rf.fit(x, y)
+    svm.fit(x, y)
+    model = {"hybrid": hybrid.fit(x, y), "version": VERSION,
+             "schema": COLUMNS, "threshold": THRESHOLD}
+    _, _, accept = evaluate(model, xt)
     report = {
         "fit": len(fit), "test": len(test), "genuine": int(yt.sum()), "people": len(eligible),
-        "metrics": {"Random Forest": measure(yt, prob >= THRESHOLD),
-                    "SVM": measure(yt, margin >= 0),
-                    "Combined rule": measure(yt, accept)},
-        "importance": dict(zip(COLUMNS, model["rf"].feature_importances_.tolist()))
+        "metrics": {"Random Forest baseline": measure(yt, rf.predict_proba(xt)[:, 1] >= .60),
+                    "SVM baseline": measure(yt, svm.decision_function(xt) >= 0),
+                    "Hybrid Transformer-CNN": measure(yt, accept)},
+        "radius": model["hybrid"]["radius"]
     }
     buf = io.BytesIO()
     joblib.dump(model, buf, compress=3)
@@ -104,17 +105,17 @@ def train(rows, uid):
 
 
 def sign(secret, uid, blob):
-    return hmac.new(secret, f"bg-verifier-v1|{uid}|".encode() + blob, hashlib.sha256).hexdigest()
+    return hmac.new(secret, f"bg-verifier-v2|{uid}|".encode() + blob, hashlib.sha256).hexdigest()
 
 
 def predict(secret, uid, row, sample):
     blob = row["artifact"]
-    if row["version"] != sklearn.__version__ or not hmac.compare_digest(
+    if row["version"] != VERSION or not hmac.compare_digest(
             sign(secret, uid, blob), row["mac"]):
         raise ValueError("Model integrity or version error")
     # Never load a user-supplied model. Only our signed training output is accepted.
     model = joblib.load(io.BytesIO(blob))
-    if (model["version"], model["schema"], model["threshold"]) != (sklearn.__version__, COLUMNS, THRESHOLD):
+    if (model["version"], model["schema"], model["threshold"]) != (VERSION, COLUMNS, THRESHOLD):
         raise ValueError("Retraining required")
-    prob, margin, accepted = evaluate(model, [[sample[k] for k in COLUMNS]])
-    return float(prob[0]), float(margin[0]), bool(accepted[0])
+    prob, familiar, accepted = evaluate(model, [[sample[k] for k in COLUMNS]])
+    return float(prob[0]), bool(familiar[0]), bool(accepted[0])

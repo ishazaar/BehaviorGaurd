@@ -121,9 +121,9 @@ const People = (() => {
         ? "Identify the tester"
         : "Try a practice round";
     $("modeInfo").textContent = enrol
-      ? "Type a sentence and click seven targets. Complete three rounds to make your profile ready."
+      ? "Type a space story and collect seven stars. Complete three rounds to make your profile ready."
       : identify
-        ? "Take a fresh test. We’ll compare it with ready profiles. Your name is only used to check the prediction afterwards."
+        ? "Take a new round. The Hybrid Transformer-CNN predicts a name from your behaviour. We check your optional answer afterwards."
         : "Try the typing and mouse tasks without identification. Only this tab keeps your anonymous practice results.";
     $("goIdentify").hidden = identify || profiles.filter(ready).length < 2;
     updateForm();
@@ -253,7 +253,31 @@ const People = (() => {
     });
     open();
   }
-  function finish(sample) {
+  function infer(groups, query) {
+    return new Promise((resolve, reject) => {
+      const worker = new Worker("/static/recognise.js");
+      const stop = () => {
+        clearTimeout(timer);
+        worker.terminate();
+      };
+      const fail = () => {
+        stop();
+        reject(Error("Training could not finish. Retry in a browser that allows local workers."));
+      };
+      const timer = setTimeout(fail, 30000);
+      worker.onerror = fail;
+      worker.onmessage = ({ data }) => {
+        if (data.reason === "error") {
+          fail();
+          return;
+        }
+        stop();
+        resolve(data);
+      };
+      worker.postMessage({ groups, query });
+    });
+  }
+  async function finish(sample) {
     const { kind, name } = running;
     if (kind === "practice") return { kind };
     if (changed()) throw Error("Profiles changed. Choose Change tester and start again.");
@@ -269,10 +293,12 @@ const People = (() => {
       return { kind, name, count: samples.length };
     }
     // A test is always held out. Only anonymous numeric vectors go into predict().
-    const decision = Identifier.predict(
+    statusText("Training the Hybrid Transformer-CNN…", true);
+    const decision = await infer(
       profiles.map((p) => p.samples),
       sample,
     );
+    if (changed()) throw Error("Profiles changed. Please start a new test.");
     const predicted = profiles[decision.index]?.name;
     return { kind, predicted, name, reason: decision.reason };
   }
@@ -313,16 +339,22 @@ const People = (() => {
       if (left > 0 || canIdentify) extras.append(button("Enrol another person", nextPerson));
     } else if (data.kind === "identify") {
       const note = {
-        distant: "Your measurements were too far from the saved profiles.",
-        overlap: "Two or more profiles were too close to tell apart.",
+        distant:
+          "Your rhythm or mouse movement fell outside the usual range of every saved profile. You may be new or using a different device.",
+        overlap:
+          "Two profiles look too similar in this round. Picking one could give you the wrong name.",
+        weak: "The leading model score was below the classroom threshold. No single profile stood out.",
+        conflict:
+          "The model’s top choice was outside that person’s usual range. A confident guess could be misleading.",
         insufficient: "At least two ready profiles are required.",
       };
       heading.replaceChildren();
       heading.className = "prediction long";
       heading.textContent = data.predicted ? "Likely match · " + data.predicted : "Uncertain";
       let text = data.predicted
-        ? "Based on typing and mouse behaviour. This is an experimental prediction."
-        : (note[data.reason] || "No reliable match.") + " Try again or add more enrolment samples.";
+        ? "The Hybrid Transformer-CNN compared your typing and mouse behaviour with the enrolled profiles. This guess can be wrong."
+        : (note[data.reason] || "No reliable match.") +
+          " Try again at your natural pace on the same device, or add more samples.";
       if (data.name) {
         text += " Entered name: " + data.name + ".";
         if (data.predicted)

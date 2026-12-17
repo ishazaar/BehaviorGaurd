@@ -1,6 +1,6 @@
 "use strict";
-// A browser-only, two-nearest-examples-per-class classifier. Its inputs have no
-// name field. The UI maps a winning index back to its enrolled display name.
+// Profiles store the existing ten numerical summaries. No name or raw events
+// enter training, standardisation, rejection checks or inference.
 const Identifier = (() => {
   const minimum = 3;
   const maxSamples = 15;
@@ -63,33 +63,46 @@ const Identifier = (() => {
   function distance(a, b) {
     return Math.sqrt(a.reduce((sum, x, i) => sum + (x - b[i]) ** 2, 0) / a.length);
   }
-  function nearest(point, group) {
-    const d = group.map((v) => distance(point, v)).sort((a, b) => a - b);
-    return (d[0] + d[1]) / 2;
+  function mean(rows) {
+    return rows[0].map((_, j) => rows.reduce((acc, r) => acc + r[j], 0) / rows.length);
   }
   function predict(groups, sample) {
     if (!valid(sample)) return { reason: "invalid" };
+    const ready = groups
+      .map((g, index) => ({ g, index }))
+      .filter(({ g }) => g.length >= minimum && g.every(valid));
+    if (ready.length < 2) return { reason: "insufficient" };
+    const points = ready.map(({ g }) => g.map(transform));
+    const all = points.flat(),
+      centre = mean(all);
+    const scales = mean(all.map((v) => v.map((x, i) => (x - centre[i]) ** 2))).map((x) =>
+      Math.max(0.47, Math.sqrt(x)),
+    );
+    const normalise = (v) =>
+      v.map((a, i) => Math.max(-4, Math.min(4, (a - centre[i]) / scales[i])));
     const query = transform(sample);
-    const ranking = [];
-    groups.forEach((group, index) => {
-      if (group.length < minimum || !group.every(valid)) return;
-      const points = group.map(transform);
-      const within = points.map((p, i) =>
-        nearest(
-          p,
-          points.filter((_, j) => j !== i),
-        ),
-      );
-      // Classroom heuristics, not calibrated confidence levels.
-      const radius = Math.max(0.6, Math.min(1.6, 1.65 * median(within)));
-      ranking.push({ index, radius, distance: nearest(query, points) });
+    const net = typeof module !== "undefined" ? require("./hybrid.js") : Hybrid;
+    const model = net.train(points.map((g) => g.map(normalise)));
+    const scores = net.run(model, normalise(query));
+    if (!scores.every(Number.isFinite)) return { reason: "error" };
+    const order = Array.from(scores.keys()).sort((a, b) => scores[b] - scores[a]);
+    const [best, second] = order;
+    // A high softmax output can still occur for unfamiliar behaviour. Use
+    // within-profile variation to veto a result, never to select a different name.
+    const checks = points.map((g) => {
+      const c = mean(g);
+      const scatter = median(g.map((v) => distance(v, c)));
+      return { d: distance(query, c), radius: Math.max(0.65, Math.min(1.65, 2.25 * scatter)) };
     });
-    if (ranking.length < 2) return { reason: "insufficient" };
-    const [winner, second] = ranking.sort((a, b) => a.distance - b.distance);
-    if (winner.distance > winner.radius) return { reason: "distant" };
-    if (second.distance - winner.distance < Math.max(0.12, second.distance * 0.16))
+    if (checks.every((c) => c.d > c.radius)) return { reason: "distant" };
+    if (checks[best].d > checks[best].radius) return { reason: "conflict" };
+    if (
+      scores[best] - scores[second] < 0.18 ||
+      checks.some((c, i) => i !== best && c.d <= checks[best].d + 0.1)
+    )
       return { reason: "overlap" };
-    return { index: winner.index };
+    if (scores[best] < 0.65) return { reason: "weak" };
+    return { index: ready[best].index };
   }
   return { minimum, maxSamples, maxPeople, summarise, valid, predict };
 })();

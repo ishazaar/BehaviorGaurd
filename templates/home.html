@@ -11,7 +11,7 @@
 {% if not user.protected %}
 <div class="card panel"><div class="row"><span class="tile purple">{{ico('Fingerprint',24)}}</span><h2>{{'Ready for training' if p.eligible else 'Build your behavioural profile'}}</h2></div>
 <progress value="{{[p.finished,3]|min}}" max="3"></progress>
-{% if p.eligible %}<p>You’ve met the classroom minimum. An administrator can train your models when a second participant is ready. Until then, login uses your password alone.</p>
+{% if p.eligible %}<p>You’ve met the classroom minimum. An administrator can train your verifier when a second participant is ready. Until then, login uses your password alone.</p>
 {% else %}<p>Complete three paired tests per sign-in across at least three separate sessions. Your latest complete session is kept for evaluation.</p>{% endif %}
 <p>This session · {{p.current}} of 3 samples</p>
 <div class="actionrow">
@@ -21,8 +21,8 @@
 </div>
 {% else %}
 <div class="card panel"><div class="line"><h2>Latest behaviour check</h2><a class="link" href="/models/{{user.id}}">View evaluation</a></div>
-{% if last %}<div class="grid3"><div><p>Risk</p><strong class="stat {{last.risk|lower}}">{{last.risk}}</strong></div><div><p>Random Forest score</p><strong class="stat">{{'%.3f'|format(last.forest)}}</strong></div><div><p>SVM margin</p><strong class="stat">{{'%+.3f'|format(last.margin)}}</strong></div></div>
-<p class="small">{{last.created|stamp}} · {{last.label}}. Scores describe model decisions, not certainty of identity.</p>{% else %}<p>No completed checks yet.</p>{% endif %}</div>
+{% if last %}<div class="line"><div><p>Risk</p><strong class="stat {{last.risk|lower}}">{{last.risk}}</strong></div><div><p>Decision</p><strong>{{last.label}}</strong></div></div>
+<p class="small">{{last.created|stamp}} · {{'Previous verifier' if last.forest is not none else 'Hybrid Transformer-CNN'}}</p>{% else %}<p>No completed checks yet.</p>{% endif %}</div>
 {% endif %}
 <div class="card"><div class="line"><h2>Recent activity</h2><a class="link" href="/activity">View all</a></div>{% include 'events.html' %}</div>
 {% endblock %}

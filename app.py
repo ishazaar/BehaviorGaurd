@@ -15,7 +15,6 @@ from functools import wraps
 from pathlib import Path
 
 import click
-import sklearn
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect, render_template,
                    request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -292,7 +291,7 @@ def create_app(folder=None, testing=False, cloud=False):
                 return render_template("auth.html"), 401
             uid = u["id"]
             if u["protected"]:
-                if not one("SELECT uid FROM models WHERE uid=?", (uid,)):
+                if not one("SELECT uid FROM models WHERE uid=? AND version=?", (uid,ml.VERSION)):
                     record(uid, "Sign-in paused. Model unavailable", True)
                     flash("Verification unavailable. Ask the administrator to retrain or reset your profile.", "error")
                     return render_template("auth.html"), 403
@@ -322,7 +321,7 @@ def create_app(folder=None, testing=False, cloud=False):
         if u["admin"]:
             return redirect(url_for("admin"))
         uid = u["id"]
-        last = one("SELECT * FROM events WHERE uid=? AND forest IS NOT NULL ORDER BY id DESC LIMIT 1", (uid,))
+        last = one("SELECT * FROM events WHERE uid=? AND risk IS NOT NULL ORDER BY id DESC LIMIT 1", (uid,))
         recent = sql("SELECT * FROM events WHERE uid=? ORDER BY id DESC LIMIT 5", (uid,)).fetchall()
         return render_template("home.html", p=progress(uid), last=last, recent=recent)
 
@@ -396,20 +395,21 @@ def create_app(folder=None, testing=False, cloud=False):
 
         model = one("SELECT * FROM models WHERE uid=?", (uid,))
         try:
-            forest, margin, passed = ml.predict(signing_key, uid, model, sample)
+            score, familiar, passed = ml.predict(signing_key, uid, model, sample)
         except Exception:
             app.logger.exception("Verification model error")
             record(uid, "Model integrity or runtime failure", True)
             sql("DELETE FROM sessions WHERE uid=?", (uid,))
             session.clear()
             return jsonify(error="Verification unavailable. Contact the administrator."), 503
-        risk = "Low" if passed else ("High" if forest < ml.THRESHOLD and margin < 0 else "Elevated")
+        uncertain = not passed and (not familiar or score >= 1 - ml.THRESHOLD)
+        risk = "Low" if passed else ("Elevated" if uncertain else "High")
         if passed:
-            record(uid, "Behaviour verified", False, risk, forest, margin)
+            record(uid, "Behaviour verified · Hybrid Transformer-CNN", False, risk)
             begin_session(uid, "full")
-            flash("Identity check passed. Both models accepted this sample.", "success")
+            flash("Identity check passed. The Hybrid Transformer-CNN accepted this sample.", "success")
             return jsonify(redirect=url_for("home"))
-        record(uid, "Behaviour check declined", True, risk, forest, margin)
+        record(uid, "Behaviour check declined" + (" · Uncertain" if uncertain else ""), True, risk)
         sql("INSERT INTO throttle VALUES(?,?)", ("user:" + u["username"].lower(), now()))
         attempts = 2 - u["failures"]
         if attempts:
@@ -417,7 +417,7 @@ def create_app(folder=None, testing=False, cloud=False):
         else:
             sql("DELETE FROM sessions WHERE sid=?", (u["sid"],))
             session.clear()
-        return jsonify(passed=False, remaining=attempts)
+        return jsonify(passed=False, remaining=attempts, uncertain=uncertain)
 
     @app.get("/activity")
     @require("any")
@@ -448,7 +448,7 @@ def create_app(folder=None, testing=False, cloud=False):
         students = []
         for u in sql("SELECT id,username,protected,consent FROM users WHERE admin=0 ORDER BY username"):
             students.append(dict(u) | progress(u["id"]) | {"model": one(
-                "SELECT created FROM models WHERE uid=?", (u["id"],))})
+                "SELECT created FROM models WHERE uid=? AND version=?", (u["id"],ml.VERSION))})
         eligible = sum(s["eligible"] for s in students)
         return render_template("admin.html", students=students, eligible=eligible)
 
@@ -465,14 +465,14 @@ def create_app(folder=None, testing=False, cloud=False):
             flash(str(e), "error")
             return redirect(url_for("admin"))
         sql("DELETE FROM models WHERE uid=?", (uid,))
-        sql("INSERT INTO models VALUES (?,?,?,?,?,?)", (uid, now(), sklearn.__version__,
+        sql("INSERT INTO models VALUES (?,?,?,?,?,?)", (uid, now(), ml.VERSION,
             json.dumps(report), blob, ml.sign(signing_key, uid, blob)))
         for participant in ids:
             sql("INSERT INTO contributors VALUES (?,?)", (uid, participant))
         sql("UPDATE users SET protected=1 WHERE id=?", (uid,))
         sql("DELETE FROM sessions WHERE uid=?", (uid,))
         record(uid, "Behavioural verification activated by administrator", True)
-        flash("Models trained and activated. New sign-ins require both checks.", "success")
+        flash("Hybrid Transformer-CNN activated. Sign-ins now require password and behaviour checks.", "success")
         return redirect(url_for("report", uid=uid))
 
     @app.get("/models/<int:uid>")
@@ -483,7 +483,7 @@ def create_app(folder=None, testing=False, cloud=False):
         person = one("SELECT * FROM users WHERE id=? AND admin=0", (uid,))
         if not person:
             abort(404)
-        row = one("SELECT created,report FROM models WHERE uid=?", (uid,))
+        row = one("SELECT created,report FROM models WHERE uid=? AND version=?", (uid,ml.VERSION))
         return render_template("report.html", person=person, row=row, p=progress(uid),
                                r=json.loads(row["report"]) if row else None)
 

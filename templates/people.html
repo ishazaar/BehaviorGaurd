@@ -13,7 +13,7 @@
         <button type="button" data-kind="practice" aria-pressed="false">{{ico("Keyboard",19)}}Practice</button>
       </div>
       <h2 id="modeTitle">Who’s taking the test?</h2>
-      <p id="modeInfo">Type a sentence and click seven targets. Complete three rounds to save your profile.</p>
+      <p id="modeInfo">Type a space story and collect seven stars. Complete three rounds to make your profile ready.</p>
       <form id="tester" class="stack" autocomplete="off">
         <label id="nameGroup"><span id="nameLabel">Tester’s name</span>
           <input id="testerName" type="text" placeholder="Enter a name or nickname" maxlength="40" spellcheck="false" autocomplete="off" required>
@@ -36,4 +36,12 @@
       <button class="btn secondary" id="goIdentify" hidden>{{ico("ScanLine",18)}}Identify a tester</button>
     </section>
   </div>
+  <details class="modelGuide card">
+    <summary>{{ico("Sparkles",20)}} Why use a Hybrid Transformer-CNN? <span>How matches work</span></summary>
+    <div class="split">
+      <div><h3>Two ways to spot a pattern</h3><p>The Transformer uses attention to connect different measurements, such as key hold time and click rhythm. The CNN learns combinations of nearby features, such as the length and variation of your clicks.</p></div>
+      <div><h3>Why “Uncertain”?</h3><p>Two people can move alike. Your rhythm can also change with a new mouse or a tiring day. When the profiles overlap, the scores are weak or the pattern is unfamiliar, the app explains why it withheld a name.</p></div>
+    </div>
+    <p class="research"><strong>Research benchmark</strong> · A <a class="link" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC13627091/" target="_blank" rel="noopener noreferrer">2026 mouse study</a> reported 99.51% accuracy for enrolled users in separate sessions. BehavioGuard uses a smaller model and different data. Its identification accuracy still needs independent testing.</p>
+  </details>
 </section>

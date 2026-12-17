@@ -15,7 +15,7 @@
 <td>{% if s.model %}<span class="good">Trained</span>{% elif s.protected %}<span class="bad">Paused</span>{% elif s.eligible %}Ready · password only{% else %}Untrained{% endif %}</td>
 <td><a class="link" href="/models/{{s.id}}">{{'View metrics' if s.model else 'View status'}}</a></td>
 <td>{% if eligible>=2 and s.eligible %}
-<form method="post" action="/admin/train/{{s.id}}" data-confirm="Train and activate both models for {{s.username}}? Their existing sessions will end.">{{token()}}<button class="btn tiny">{{'Retrain' if s.model else 'Train & activate'}}</button></form>
+<form method="post" action="/admin/train/{{s.id}}" data-confirm="Train and activate the Hybrid Transformer-CNN for {{s.username}}? Their existing sessions will end.">{{token()}}<button class="btn tiny">{{'Retrain' if s.model else 'Train & activate'}}</button></form>
 {% else %}<span class="small">{{'Needs another participant' if s.eligible else 'Awaiting samples'}}</span>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% else %}<div class="empty">{{ico('Users',34)}}<h3>No participants yet</h3><p>Sign out and let each participant create an account on this site.</p></div>{% endif %}</section>
