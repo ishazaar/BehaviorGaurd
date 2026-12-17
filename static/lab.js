@@ -516,7 +516,7 @@ target.onpointerup = async (e) => {
   const current = serial;
   try {
     if (practice) {
-      const data = await People.finish(Identifier.summarise(strokes, taps, features));
+      const data = await People.finish(Identifier.summarise(strokes, taps, features, track));
       if (current !== serial) return;
       if (data.kind === "practice") saveHistory(item);
       result(item, data);

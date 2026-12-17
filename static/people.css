@@ -232,3 +232,56 @@
     display: none;
   }
 }
+.recognition {
+  margin-top: 20px;
+  padding: 24px var(--pad);
+}
+.recognition .line {
+  flex-wrap: wrap;
+}
+.recognition .icon {
+  color: var(--v);
+}
+.recognition h2 {
+  font-size: 1.22rem;
+}
+.recognition p {
+  max-width: 78ch;
+  font-size: 0.93rem;
+}
+.recognition .reportTitle {
+  margin-top: 19px;
+}
+.recognition h3 {
+  font-size: 1.03rem;
+}
+.recognition .tablewrap {
+  margin-top: 10px;
+}
+.recognition td:last-child {
+  font-weight: 700;
+  color: var(--v);
+}
+.recognition details {
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.recognition summary {
+  color: var(--v);
+  font-size: 0.95rem;
+}
+.recognition .flash.error {
+  margin: 14px 0 0;
+}
+.recognition #newSamples {
+  font-size: 0.88rem;
+}
+@media (max-width: 650px) {
+  .recognition {
+    padding: 18px;
+  }
+  .recognition .btn {
+    width: 100%;
+  }
+}

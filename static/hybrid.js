@@ -6,9 +6,7 @@
  */
 const Hybrid = (() => {
   const D = 6,
-    L = 10,
-    H = 8,
-    pooled = (L / 2) * H;
+    H = 8;
   const zeros = (n) => new Float64Array(n);
   function softmax(x) {
     const peak = Math.max(...x);
@@ -16,8 +14,9 @@ const Hybrid = (() => {
     const sum = ex.reduce((a, b) => a + b, 0);
     return ex.map((v) => v / sum);
   }
-  function init(classes) {
-    let seed = 9327;
+  function init(classes, length = 10, seed = 9327) {
+    if (length !== 10 && length !== 18) throw Error("Invalid feature vector width");
+    const pooled = (length / 2) * H;
     const matrix = (a, b) =>
       Float64Array.from({ length: a * b }, () => {
         seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -56,7 +55,10 @@ const Hybrid = (() => {
     return dx;
   }
   function run(p, z, grad, label, weight = 1) {
+    const L = z.length,
+      pooled = (L / 2) * H;
     const classes = p[7].length;
+    if (p[6].length !== pooled * classes) throw Error("Model and input widths differ");
     const x = zeros(L * D);
     for (let i = 0; i < L; i++) x.set([z[i], -z[i], Math.sin(i), Math.cos(i), i / L, 1], i * D);
     const q = linear(x, p[0], D),
@@ -144,8 +146,8 @@ const Hybrid = (() => {
     return probs;
   }
   const empty = (p) => p.map((w) => zeros(w.length));
-  function train(groups) {
-    const p = init(groups.length),
+  function train(groups, seed = 9327) {
+    const p = init(groups.length, groups[0][0].length, seed),
       m = empty(p),
       v = empty(p);
     for (let step = 1; step <= 55; step++) {

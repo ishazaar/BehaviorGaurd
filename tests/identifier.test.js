@@ -78,3 +78,81 @@ test("new samples update the hybrid model and the classifier supports three peop
     fit = net.train(sets.map((g) => g.map((row) => row.map((v) => v / 100))));
   fit.forEach((matrix, i) => assert.notDeepEqual(matrix, w[i]));
 });
+
+test("extended timing and curvature summaries exclude event coordinates and key content", () => {
+  const keys = [
+    { t: 0, up: 100 },
+    { t: 90, up: 180 },
+    { t: 165, up: 245 },
+  ];
+  const taps = [
+    { t: 0, hold: 20, x: 0, y: 0 },
+    { t: 300, hold: 20, x: 100, y: 0 },
+    { t: 600, hold: 20, x: 200, y: 0 },
+  ];
+  const track = [taps[0], { x: 40, y: 10, t: 70 }, taps[1], { x: 140, y: -10, t: 370 }, taps[2]];
+  const sample = model.summarise(keys, taps, { efficiency: 0.91, offset_px: 8 }, track);
+  assert.ok(model.valid(sample));
+  assert.equal(sample.length, 18);
+  assert.deepEqual(sample.slice(10), [1, 75, 75, 2.5, 50, 230, 0, 0.1]);
+  assert.ok(!model.valid(sample.with(10, 2)));
+  assert.ok(!model.valid(sample.with(12, 1)));
+});
+const extended = (row, k) => [...row, 0.17, 95, 160, 39, 132 + k, 236 + k, 38, 0.08];
+test("every eligible enrolment round is evaluated once, and held-out queries cannot train", () => {
+  const ga = group(a).map((v, j) => extended(v, j));
+  const gb = group(b).map((v, j) => extended(v, j + 125));
+  const groups = [ga, [a], gb];
+  const snapshot = JSON.stringify(groups);
+  const fit = model.train(groups);
+  assert.equal(fit.report.samples, 6);
+  assert.equal(fit.report.wide, true);
+  assert.equal(fit.report.people, 2);
+  for (const t of [fit.report.base, fit.report.ensemble])
+    assert.equal(t.correct + t.wrong + t.uncertain, 6);
+  const report = structuredClone(fit.report);
+  const trial = extended(b, 130);
+  assert.equal(fit.compare([trial]).selected.index, 2);
+  assert.equal(fit.compare([trial, trial]).selected.index, 2);
+  assert.equal(fit.compare([extended(a, 1), trial]).selected.reason, "inconsistent");
+  assert.throws(() => fit.compare([trial, trial, trial, trial]), /invalid/);
+  assert.throws(() => fit.compare([]), /invalid/);
+  assert.deepEqual(fit.report, report);
+  assert.equal(JSON.stringify(groups), snapshot);
+});
+test("old samples continue working even during an upgrade", () => {
+  const ga = group(a);
+  ga[1] = extended(a, 2);
+  const fit = model.train([ga, group(b).map((v, j) => extended(v, 100 + j))]);
+  assert.equal(fit.report.wide, false);
+  assert.equal(fit.compare([extended(a, 5)]).selected.index, 0);
+});
+test("selection will not trade more wrong names for fewer uncertain decisions", () => {
+  const base = { correct: 3, wrong: 1, uncertain: 2 };
+  assert.ok(!model.selectVariant(base, { correct: 4, wrong: 2, uncertain: 0 }));
+  assert.ok(!model.selectVariant(base, { correct: 2, wrong: 0, uncertain: 4 }));
+  assert.ok(model.selectVariant(base, { correct: 4, wrong: 1, uncertain: 1 }));
+  const counts = model.emptyCounts();
+  model.count(counts, { index: 1 }, 1);
+  model.count(counts, { index: 1 }, 0);
+  model.count(counts, { reason: "weak" }, 1);
+  assert.deepEqual(counts, { correct: 1, wrong: 1, uncertain: 1 });
+});
+test("combined outcomes update one result without inflating fresh accuracy", () => {
+  const book = model.scorecard(),
+    trial = Symbol();
+  const pending = { reason: "weak" },
+    right = { index: 2 },
+    wrong = { index: 1 };
+  book.record(trial, 1, 2, wrong, pending);
+  book.record(trial, 2, 2, wrong, pending);
+  book.record(trial, 3, 2, wrong, right);
+  book.record(trial, 3, 2, wrong, right);
+  book.record(Symbol(), 1, -1, wrong, wrong);
+  assert.deepEqual(book.previous, { correct: 0, wrong: 1, uncertain: 0 });
+  assert.deepEqual(book.selected, { correct: 0, wrong: 0, uncertain: 1 });
+  assert.deepEqual(book.combined, { correct: 1, wrong: 0, uncertain: 0 });
+  const reset = model.scorecard();
+  reset.record(trial, 2, 2, wrong, right);
+  assert.deepEqual(reset.combined, model.emptyCounts());
+});

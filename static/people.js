@@ -20,6 +20,7 @@ const People = (() => {
     snapshot,
     storageError = "";
   function read() {
+    if (snapshot !== undefined && changed()) discardModel();
     profiles = [];
     storageError = "";
     try {
@@ -59,6 +60,7 @@ const People = (() => {
       const raw = next.length ? JSON.stringify(next) : null;
       if (raw) localStorage.setItem(storageKey, raw);
       else localStorage.removeItem(storageKey);
+      discardModel();
       profiles = next;
       snapshot = raw;
     } catch {
@@ -114,16 +116,16 @@ const People = (() => {
     $("consentGroup").hidden = kind === "practice";
     $("consentText").textContent = enrol
       ? "I agree to save my name and behavioural measurements in this browser for identification."
-      : "I agree to compare my measurements with the saved profiles. This test won’t be saved.";
+      : "I agree to compare my measurements with saved profiles. Only summary counts stay on this page.";
     $("modeTitle").textContent = enrol
       ? "Who’s taking the test?"
       : identify
         ? "Identify the tester"
         : "Try a practice round";
     $("modeInfo").textContent = enrol
-      ? "Type a space story and collect seven stars. Complete three rounds to make your profile ready."
+      ? "Type a story and collect seven stars. Start with three rounds, then aim for six per person."
       : identify
-        ? "Take a new round. The Hybrid Transformer-CNN predicts a name from your behaviour. We check your optional answer afterwards."
+        ? "Leave the name blank for a blind test, or enter an enrolled nickname to measure recognition. Your answer is checked only after prediction."
         : "Try the typing and mouse tasks without identification. Only this tab keeps your anonymous practice results.";
     $("goIdentify").hidden = identify || profiles.filter(ready).length < 2;
     updateForm();
@@ -169,8 +171,11 @@ const People = (() => {
       row.querySelector(".avatar").textContent = [...p.name][0].toUpperCase();
       row.querySelector("strong").textContent = p.name;
       const caption = row.querySelector("small");
+      const extended = p.samples.filter((v) => v.length === 18).length;
       caption.textContent = ready(p)
-        ? p.samples.length + " samples · Ready"
+        ? p.samples.length +
+          " samples · Ready" +
+          (extended < minimum ? " · " + (minimum - extended) + " new needed for 18 features" : "")
         : p.samples.length + " / " + minimum + " samples";
       if (ready(p)) caption.className = "good";
       if (p.samples.length < maxSamples) {
@@ -190,12 +195,14 @@ const People = (() => {
   }
   function open(kind, name) {
     running = null;
+    $("setup").insertBefore($("recognition"), document.querySelector(".modelGuide"));
     $("round").hidden = true;
     $("setup").hidden = false;
     $("results").replaceChildren();
     $("roundLabel").textContent = "";
     read();
     renderList();
+    renderModel();
     select(kind || (profiles.filter(ready).length >= 2 ? "identify" : "enrol"), name);
   }
   function begin() {
@@ -204,18 +211,35 @@ const People = (() => {
       message("Profiles changed. Review them and start a new test.");
       return;
     }
+    $("setup").insertBefore($("recognition"), document.querySelector(".modelGuide"));
     $("setup").hidden = true;
     $("round").hidden = false;
     $("roundLabel").textContent =
       running.kind === "enrol"
         ? running.name + " · Sample " + ((find(running.name)?.samples.length || 0) + 1)
         : running.kind === "identify"
-          ? "Identification · Fresh test"
+          ? "Identification · Round " + (running.queries.length + 1)
           : "Anonymous practice";
     start();
     window.scrollTo(0, 0);
   }
   function setup() {
+    $("resetCounts").onclick = () => {
+      counts = fresh();
+      renderModel();
+    };
+    $("checkModel").onclick = async () => {
+      const version = generation;
+      try {
+        await prepare();
+        if (generation === version) $("foldDetails").open = true;
+      } catch (e) {
+        if (generation === version) {
+          $("trainingIssue").textContent = e.message;
+          $("trainingIssue").hidden = false;
+        }
+      }
+    };
     modes.forEach((b) => (b.onclick = () => select(b.dataset.kind)));
     $("clearPeople").onclick = () => remove();
     $("goIdentify").onclick = () => {
@@ -239,7 +263,12 @@ const People = (() => {
         return;
       }
       if ($("begin").disabled || (selected !== "practice" && !consent.checked)) return;
-      running = { kind: selected, name: selected === "enrol" ? find(name)?.name || name : name };
+      running = {
+        kind: selected,
+        queries: [],
+        id: Symbol(),
+        name: selected === "enrol" ? find(name)?.name || name : name,
+      };
       field.value = "";
       consent.checked = false;
       begin();
@@ -253,29 +282,143 @@ const People = (() => {
     });
     open();
   }
-  function infer(groups, query) {
+  // A worker is kept only while the page and its enrolled samples are unchanged.
+  let worker,
+    cancel,
+    training,
+    report,
+    generation = 0;
+  const fresh = Identifier.scorecard;
+  let counts = fresh();
+  function discardModel() {
+    generation++;
+    cancel?.();
+    worker?.terminate();
+    worker = training = report = null;
+    counts = fresh();
+    $("trainingIssue").hidden = true;
+    $("foldDetails").open = false;
+  }
+  function request(payload) {
     return new Promise((resolve, reject) => {
-      const worker = new Worker("/static/recognise.js");
-      const stop = () => {
+      if (!worker) worker = new Worker("/static/recognise.js");
+      const active = worker;
+      const cleanup = () => {
         clearTimeout(timer);
-        worker.terminate();
+        active.onmessage = active.onerror = null;
+        cancel = null;
       };
-      const fail = () => {
-        stop();
-        reject(Error("Training could not finish. Retry in a browser that allows local workers."));
-      };
-      const timer = setTimeout(fail, 30000);
-      worker.onerror = fail;
-      worker.onmessage = ({ data }) => {
+      function fail() {
+        cleanup();
+        active.terminate();
+        if (active === worker) worker = null;
+        reject(
+          Error(
+            "The model could not run. Check that your browser allows local workers and try again.",
+          ),
+        );
+      }
+      const timer = setTimeout(fail, 60000);
+      cancel = fail;
+      active.onerror = fail;
+      active.onmessage = ({ data }) => {
         if (data.reason === "error") {
           fail();
           return;
         }
-        stop();
+        cleanup();
         resolve(data);
       };
-      worker.postMessage({ groups, query });
+      active.postMessage(payload);
     });
+  }
+  function comparisonTable(id, rows) {
+    const table = document.createElement("table");
+    const head = table.createTHead().insertRow();
+    for (const title of ["Model", "Correct / total", "Wrong", "Uncertain", "Recognition"]) {
+      const th = document.createElement("th");
+      th.textContent = title;
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const [label, t] of rows) {
+      const total = t.correct + t.wrong + t.uncertain;
+      const tr = body.insertRow();
+      const rate = total ? ((100 * t.correct) / total).toFixed(1) + "%" : "—";
+      for (const value of [label, t.correct + " / " + total, t.wrong, t.uncertain, rate])
+        tr.insertCell().textContent = value;
+    }
+    $(id).replaceChildren(table);
+  }
+  function renderModel() {
+    const participants = profiles.filter(ready);
+    $("recognition").hidden = participants.length < 2;
+    if (participants.length < 2) return;
+    const missing = participants.filter(
+      (p) => p.samples.filter((s) => s.length === 18).length < minimum,
+    ).length;
+    $("newSamples").textContent = missing
+      ? "Using the original ten measurements. Each profile needs three new rounds for the full model. Profiles still needing updates: " +
+        missing +
+        "."
+      : "All profiles have enough samples for the 18-feature model. Aim for six or more rounds per person across different sessions.";
+    $("newSamples").hidden = !!report && !!running;
+    $("checkModel").hidden = !!report;
+    $("checkModel").disabled = !!training;
+    $("checkModel").textContent = training ? "Training…" : "Train & compare";
+    $("modelStats").hidden = !report;
+    $("trainingState").textContent = training
+      ? "Checking both approaches on held-out enrolment rounds…"
+      : "Test the Hybrid Transformer-CNN on your profiles. Training also runs automatically when you identify someone.";
+    if (!report) return;
+    const selected = report.useEnsemble ? "Three-network ensemble" : "Original network";
+    $("trainingState").textContent =
+      "Hybrid Transformer-CNN · " +
+      selected +
+      " · Trained on " +
+      report.samples +
+      " samples from " +
+      report.people +
+      " people";
+    const t = counts.selected;
+    const n = t.correct + t.wrong + t.uncertain;
+    $("testTable").hidden = !n;
+    $("resetCounts").hidden = !n;
+    $("testHint").textContent = n
+      ? "Each labelled test counts once. Recognition includes uncertain tests in the total. The last row updates after combined rounds. Reloading or editing profiles resets these counts."
+      : "Enter a ready tester’s exact nickname before a new test to measure recognition. Blind tests stay out of these counts.";
+    if (n)
+      comparisonTable("testTable", [
+        ["Original · first round", counts.previous],
+        ["Selected · first round", counts.selected],
+        ["Selected · with follow-ups", counts.combined],
+      ]);
+    comparisonTable("checkTable", [
+      ["Original", report.base],
+      ["Ensemble", report.ensemble],
+    ]);
+  }
+  function prepare() {
+    if (changed()) return Promise.reject(Error("Profiles changed. Please start a new test."));
+    if (report && worker) return Promise.resolve(report);
+    if (training) return training;
+    const version = generation;
+    $("trainingIssue").hidden = true;
+    training = request({ groups: profiles.map((p) => p.samples) })
+      .then((data) => {
+        if (generation !== version || changed())
+          throw Error("Profiles changed. Please start again.");
+        report = data.report;
+        return report;
+      })
+      .finally(() => {
+        if (generation === version) {
+          training = null;
+          renderModel();
+        }
+      });
+    renderModel();
+    return training;
   }
   async function finish(sample) {
     const { kind, name } = running;
@@ -292,15 +435,28 @@ const People = (() => {
       write(existing ? profiles.map((p) => (p === existing ? next : p)) : [...profiles, next]);
       return { kind, name, count: samples.length };
     }
-    // A test is always held out. Only anonymous numeric vectors go into predict().
-    statusText("Training the Hybrid Transformer-CNN…", true);
-    const decision = await infer(
-      profiles.map((p) => p.samples),
-      sample,
-    );
-    if (changed()) throw Error("Profiles changed. Please start a new test.");
+    const attempt = running,
+      version = generation;
+    statusText(report ? "Comparing profiles…" : "Training the Hybrid Transformer-CNN…", true);
+    await prepare();
+    if (attempt !== running || version !== generation || changed()) throw Error("Test cancelled.");
+    const queries = [...attempt.queries, sample];
+    const { previous, selected: decision } = await request({ queries });
+    if (attempt !== running || version !== generation || changed()) throw Error("Test cancelled.");
+    attempt.queries = queries;
+    // No answer or profile name is passed to the worker. Only a first round
+    // labelled with an enrolled, ready nickname counts as an evaluation.
+    const actual = profiles.findIndex((p) => ready(p) && nameKey(p.name) === nameKey(name));
+    counts.record(attempt.id, queries.length, actual, previous, decision);
     const predicted = profiles[decision.index]?.name;
-    return { kind, predicted, name, reason: decision.reason };
+    return {
+      kind,
+      predicted,
+      name,
+      reason: decision.reason,
+      rounds: queries.length,
+      labelled: actual >= 0,
+    };
   }
   function present(data) {
     const area = $("results"),
@@ -329,6 +485,7 @@ const People = (() => {
             " with the same person."
           : data.count +
             " samples saved. This profile is ready. " +
+            (data.count < 6 ? "Aim for six rounds to capture natural variation. " : "") +
             (canIdentify
               ? "Try a fresh identification test."
               : "Enrol a second person to unlock identification.");
@@ -346,6 +503,8 @@ const People = (() => {
         weak: "The leading model score was below the classroom threshold. No single profile stood out.",
         conflict:
           "The model’s top choice was outside that person’s usual range. A confident guess could be misleading.",
+        inconsistent:
+          "The rounds do not consistently support the same person. Check that one tester took all rounds.",
         insufficient: "At least two ready profiles are required.",
       };
       heading.replaceChildren();
@@ -363,9 +522,22 @@ const People = (() => {
               ? " The names match."
               : " The names differ.";
       }
+      if (data.name && !data.labelled)
+        text +=
+          " This nickname has no ready profile, so the trial is excluded from the recognition rate.";
+      if (data.rounds > 1) text += " Based on " + data.rounds + " rounds from the same test.";
       details.textContent = text;
-      primary.textContent = "Identify again";
-      primary.onclick = test;
+      if (!data.predicted && data.rounds < 3) {
+        primary.textContent = "Combine another round";
+        primary.onclick = begin;
+        extras.append(button("New tester", test));
+        details.textContent += " Keep the same tester to combine rounds.";
+      } else {
+        primary.textContent = "Identify again";
+        primary.onclick = test;
+      }
+      $("results").append($("recognition"));
+      renderModel();
       extras.append(button("Manage profiles", nextPerson));
     } else {
       heading.append(document.createTextNode("Practice complete"));

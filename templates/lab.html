@@ -60,10 +60,10 @@
 <section id="history" hidden><div class="heading"><h1>Practice history</h1><button id="clear" class="btn secondary">{{ico("Trash2",16)}}Clear history</button></div>
 <div class="card"><div class="line"><h2>This tab</h2><button id="again" class="btn">New test</button></div><p>Only anonymous practice rounds appear here. This tab keeps the latest 20 until you close it. Manage saved profiles under Behaviour test.</p><div id="past"></div></div></section>
 <dialog id="guide"><div class="line"><h2>How it works</h2><button class="square" data-close aria-label="Close">{{ico("X")}}</button></div>
-<h3>1. Enrol two people</h3><p>Choose Enrol, enter a unique name or nickname and agree to save measurements. Complete at least three samples per person using the same browser and equipment. You can also choose Practice to try one round without saving a profile.</p>
+<h3>1. Enrol two people</h3><p>Choose Enrol, enter a unique name or nickname and agree to save measurements. Three samples unlock identification. Aim for six or more each, preferably across different sessions, using the same browser and equipment. You can also choose Practice to try one round without saving a profile.</p>
 <h3>2. Type the sentence</h3><p>Use a physical keyboard. The purple key shows what comes next. Use Backspace to correct mistakes. The test measures key holds, the gaps between keys, speed and accuracy.</p>
 <h3>3. Catch seven stars</h3><p>Use a mouse or trackpad. The test measures movement speed, path efficiency, click duration and the time between clicks.</p>
-<h3>4. Identify a tester</h3><p>Take a new test. The Hybrid Transformer-CNN learns from your saved samples in this browser and compares the new round with those profiles. It can get the name wrong or return Uncertain. An optional name is checked only after prediction. This demo never grants account access.</p>
+<h3>4. Identify a tester</h3><p>Take a new test. The Hybrid Transformer-CNN learns from saved samples in this browser. Choose Train &amp; compare to review the enrolment checks. Enter the tester’s nickname to measure a fresh prediction or leave it blank for a blind test. If the decision is uncertain you can combine up to three rounds from the same tester. The model can still be wrong. This demo never grants account access.</p>
 <h3>5. Clear shared data</h3><p>Names and summaries stay in this browser until deleted. Use Clear all under Saved profiles or remove an individual profile. Clear practice history separately.</p><button class="btn" data-close>Got it</button></dialog>
 {% endif %}
 {% endblock %}
